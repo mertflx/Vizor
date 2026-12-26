@@ -132,7 +132,7 @@ impl IDWriteTextRenderer_Impl for Outliner_Impl {
 
 // ---- Yüzey ----
 /// Bellekteki çizim alanı. `opaque` değilse pikseller alfayla çarpılmış BGRA'dır (katmanlı pencere, dışa aktarma).
-pub struct Surface { pub w: i32, pub h: i32, pub dc: HDC, bmp: HBITMAP, old: HGDIOBJ, bits: *mut u8, rt: ID2D1DCRenderTarget, br: ID2D1SolidColorBrush, imgs: RefCell<Vec<(Key, ID2D1Bitmap, bool)>>, partial: Cell<bool> }
+pub struct Surface { pub w: i32, pub h: i32, pub dc: HDC, bmp: HBITMAP, old: HGDIOBJ, bits: *mut u8, rt: ID2D1DCRenderTarget, br: ID2D1SolidColorBrush, imgs: RefCell<Vec<(Key, ID2D1Bitmap, bool)>>, partial: Cell<bool>, bound: Cell<IR> }
 type Key = (u64, u64, i64, i64, IR);
 impl Surface {
     pub fn new(w: i32, h: i32, opaque: bool) -> Surface { unsafe {
@@ -142,10 +142,15 @@ impl Surface {
         let x = gx(); let rt = x.d2.CreateDCRenderTarget(&D2D1_RENDER_TARGET_PROPERTIES { r#type: D2D1_RENDER_TARGET_TYPE_SOFTWARE, pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: if opaque { D2D1_ALPHA_MODE_IGNORE } else { D2D1_ALPHA_MODE_PREMULTIPLIED } }, dpiX: 96., dpiY: 96., ..Default::default() }).unwrap();
         if !opaque { rt.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE); }
         rt.BindDC(dc, &RECT { left: 0, top: 0, right: w, bottom: h }).unwrap(); let br = rt.CreateSolidColorBrush(&cf(BLACK), None).unwrap();
-        Surface { w, h, dc, bmp, old, bits: bits as _, rt, br, imgs: Default::default(), partial: Cell::new(false) }
+        Surface { w, h, dc, bmp, old, bits: bits as _, rt, br, imgs: Default::default(), partial: Cell::new(false), bound: Cell::new(ir(0, 0, w, h)) }
     } }
     pub fn px(&mut self) -> &mut [u8] { unsafe { let _ = GdiFlush(); std::slice::from_raw_parts_mut(self.bits, (self.w as usize) * (self.h as usize) * 4) } }
-    pub fn draw(&self, f: impl FnOnce(&P)) {
+    pub fn draw(&self, f: impl FnOnce(&P)) { self.draw_in(ir(0, 0, self.w, self.h), f) }
+    /// Yalnız `q` içine çizer; koordinatlar yine tüm yüzeye göredir. Direct2D her çizimde bağlı alanın tümünü taşır:
+    /// büyük yüzeyde küçük bir parça için bu, `draw`dan kat kat hızlıdır.
+    pub fn draw_in(&self, q: IR, f: impl FnOnce(&P)) {
+        let (x, y) = (q.x.clamp(0, self.w), q.y.clamp(0, self.h)); let q = ir(x, y, q.right().clamp(x, self.w) - x, q.bottom().clamp(y, self.h) - y); if q.w < 1 || q.h < 1 { return; }
+        if self.bound.replace(q) != q { unsafe { let _ = self.rt.BindDC(self.dc, &RECT { left: q.x, top: q.y, right: q.right(), bottom: q.bottom() }); } }
         unsafe { self.rt.BeginDraw(); } let p = P { s: self, z: Cell::new((1., 0., 0.)), stack: Default::default(), soft: Cell::new(false) }; p.set(1., 0., 0.); f(&p); while p.pop() {}
         unsafe { let _ = self.rt.EndDraw(None, None); } if self.partial.take() { return; } let mut m = self.imgs.borrow_mut(); m.retain(|e| e.2); m.iter_mut().for_each(|e| e.2 = false);
     }
@@ -161,7 +166,7 @@ enum Clip { Axis, Layer }
 /// Çizici. `set(z, ox, oy)`: sonraki her şey cihaz = nokta * z + o ile yerleşir.
 pub struct P<'a> { s: &'a Surface, z: Cell<(f64, f64, f64)>, stack: RefCell<Vec<Clip>>, /** Büyüteç yumuşatılsın mı (dosyaya çıktı)? */ pub soft: Cell<bool> }
 impl P<'_> {
-    pub fn set(&self, z: f64, ox: f64, oy: f64) { self.z.set((z, ox, oy)); unsafe { self.s.rt.SetTransform(&Matrix3x2 { M11: z as f32, M12: 0., M21: 0., M22: z as f32, M31: ox as f32, M32: oy as f32 }); } }
+    pub fn set(&self, z: f64, ox: f64, oy: f64) { self.z.set((z, ox, oy)); unsafe { self.s.rt.SetTransform(&Matrix3x2 { M11: z as f32, M12: 0., M21: 0., M22: z as f32, M31: (ox - self.s.bound.get().x as f64) as f32, M32: (oy - self.s.bound.get().y as f64) as f32 }); } }
     pub fn view(&self) -> (f64, f64, f64) { self.z.get() }
     pub fn size(&self) -> (i32, i32) { (self.s.w, self.s.h) }
     /// Bu boyama yalnız pencerenin bir bölümünü tazeliyor: görüntü önbelleği boşaltılmasın.

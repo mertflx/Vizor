@@ -54,11 +54,11 @@ impl Sess {
 }
 
 /// Bir monitörün penceresi. `back` ekrandaki görüntünün aynısıdır.
-pub struct Ov { s: S, pub m: Mon, back: Option<Surface>, sel: Option<IR>, zoomed: bool, marks: Vec<IR>, first: bool, /** İmleç son karede bu monitörde miydi? */ here: bool }
+pub struct Ov { s: S, pub m: Mon, back: Option<Surface>, sel: Option<IR>, zoomed: bool, marks: Vec<IR>, /** Yerinde duran çizimler (yönerge, pencere vurgusu): değişmedikçe ekrana yeniden gönderilmez. */ still: Vec<IR>, first: bool, /** İmleç son karede bu monitörde miydi? */ here: bool }
 /// Pencereleri açar; sonuç `Sess::result` içine düşer.
 pub fn start(shot: Rc<Shot>, mode: Mode, hint: &str) -> S {
     let (x, y) = cursor(); let s = Rc::new(RefCell::new(Sess { mode, hint: hint.into(), lx: x as f64, ly: y as f64, start: None, lens: settings::with(|s| s.lens), zoom: false, anchor: (x, y), relative: false, space: false, last: (x as f64, y as f64), result: None, wins: vec![], ignore: false, shot: shot.clone() }));
-    let wins: Vec<_> = shot.mons.iter().map(|m| { let w = Wnd::new(Ov { s: s.clone(), m: *m, back: None, sel: None, zoomed: false, marks: vec![], first: true, here: false }, Opt { title: "Vizör seçim", style: WS_POPUP, ex: WS_EX_TOPMOST | WS_EX_TOOLWINDOW, ..Default::default() }, m.b); no_round(w.c.hwnd); w.c.cur.set(windows::core::PCWSTR::null()); w }).collect();
+    let wins: Vec<_> = shot.mons.iter().map(|m| { let w = Wnd::new(Ov { s: s.clone(), m: *m, back: None, sel: None, zoomed: false, marks: vec![], still: vec![], first: true, here: false }, Opt { title: "Vizör seçim", style: WS_POPUP, ex: WS_EX_TOPMOST | WS_EX_TOOLWINDOW, ..Default::default() }, m.b); no_round(w.c.hwnd); w.c.cur.set(windows::core::PCWSTR::null()); w }).collect();
     s.borrow_mut().wins = wins.clone(); for w in &wins { cloak(w.c.hwnd, true); w.c.place(w.b.borrow().m.b, false); w.c.show(false); w.draw_now(); } for w in &wins { cloak(w.c.hwnd, false); } // ilk kare hazır olmadan görünmez: siyah parlama olmaz
     if let Some(w) = wins.iter().find(|w| w.b.borrow().m.b.has(x as f64, y as f64)).or(wins.first()) { w.c.activate(); } s
 }
@@ -70,7 +70,32 @@ fn minus(a: IR, b: IR) -> Vec<IR> { // a'nın b dışında kalan parçaları
     let (x0, y0, x1, y1) = (a.x.max(b.x), a.y.max(b.y), a.right().min(b.right()), a.bottom().min(b.bottom())); if x0 >= x1 || y0 >= y1 { return vec![a]; }
     [ir(a.x, a.y, a.w, y0 - a.y), ir(a.x, y1, a.w, a.bottom() - y1), ir(a.x, y0, x0 - a.x, y1 - y0), ir(x1, y0, a.right() - x1, y1 - y0)].into_iter().filter(|q| q.w > 0 && q.h > 0).collect()
 }
+/// Yüzeye doğrudan yazan ince çizgiler. Direct2D uzun bir çizgi için bile kapladığı alanın tümünü taşıdığından kare süresini uzatır.
+struct Flat<'a> { px: &'a mut [u8], w: i32, h: i32, marks: Vec<IR> }
+impl Flat<'_> {
+    /// `on(i)`: soldan (ya da üstten) i. piksel boyansın mı.
+    fn fill(&mut self, q: IR, c: Col, on: impl Fn(i32) -> bool) {
+        let (x0, y0, x1, y1) = (q.x.max(0), q.y.max(0), q.right().min(self.w), q.bottom().min(self.h)); let a = c.a as u32; let c = [c.b as u32 * a, c.g as u32 * a, c.r as u32 * a];
+        for y in y0..y1 { for x in x0..x1 { if on((x - q.x).max(y - q.y)) { let o = (y as usize * self.w as usize + x as usize) * 4; for (d, c) in self.px[o..o + 3].iter_mut().zip(c) { *d = ((c + *d as u32 * (255 - a) + 127) / 255) as u8; } } } }
+    }
+    /// Dış sınırı `q` olan `t` kalınlığında çerçeve.
+    fn ring(&mut self, q: IR, t: i32, c: Col) { for z in [ir(q.x, q.y, q.w, t), ir(q.x, q.bottom() - t, q.w, t), ir(q.x, q.y + t, t, q.h - 2 * t), ir(q.right() - t, q.y + t, t, q.h - 2 * t)] { self.fill(z, c, |_| true); } }
+    fn mark_ring(&mut self, q: IR, t: i32) { self.marks.extend([ir(q.x, q.y, q.w, t), ir(q.x, q.bottom() - t, q.w, t), ir(q.x, q.y, t, q.h), ir(q.right() - t, q.y, t, q.h)]); }
+}
+fn grow(q: IR, n: i32) -> IR { ir(q.x - n, q.y - n, q.w + 2 * n, q.h + 2 * n) }
 impl Ov {
+    /// Alan modunun (yakınlaştırma dışında) kılavuzları, seçim kenarı ve pencere vurgusu; dokunulan bölümleri döndürür.
+    fn lines(&mut self, s: &Sess, still: &mut Vec<IR>) -> Vec<IR> {
+        let m = self.m.b; let ui = self.m.k; let t = (1.5 * ui).round_ties_even().max(1.) as i32; let sel = self.sel; let here = m.has(s.lx, s.ly); let hover = s.hover().filter(|_| here).and_then(|q| q.rf().offset(-m.x as f64, -m.y as f64).intersect(r(0., 0., m.w as f64, m.h as f64))).map(|q| q.ir());
+        let mut f = Flat { w: m.w, h: m.h, px: self.back.as_mut().unwrap().px(), marks: vec![] };
+        if let Some(q) = sel { // Çizgiler seçimin dışında kalır; koyu dış kenar limonu açık zeminde de görünür yapar
+            f.ring(grow(q, t + 1), 1, INK); f.ring(grow(q, t), t, LIME); f.mark_ring(grow(q, t + 1), t + 1); let z = (8. * ui).round_ties_even() as i32;
+            if q.w > 3 * z && q.h > 3 * z { let c = ir(q.right(), q.bottom(), z, z); f.fill(c, LIME, |_| true); f.ring(c, 1, INK); f.marks.push(c); } // logodaki ayrılan köşe
+        }
+        if here && s.start.is_none() { let (x, y) = s.c(); for q in [ir(0, y - m.y, m.w, 1), ir(x - m.x, 0, 1, m.h)] { f.fill(q, argb(120, 0, 0, 0), |_| true); f.fill(q, argb(200, 255, 255, 255), |i| i % 6 < 2); f.marks.push(q); } }
+        if let Some(q) = hover.filter(|q| q.w > 6 * t && q.h > 6 * t) { f.ring(grow(q, 1), 2 * t + 2, INK); f.ring(q, 2 * t, LIME); let m = std::mem::take(&mut f.marks); f.mark_ring(grow(q, 1), 2 * t + 2); still.append(&mut f.marks); f.marks = m; } // vurgu pencerenin içinde kalır: tam ekran pencerede de görünür
+        f.marks
+    }
     /// Ekranın `q` bölümünü (monitör koordinatı) çizimsiz haline döndürür.
     fn restore(&mut self, q: IR) {
         let (w, h) = (self.m.b.w, self.m.b.h); let q = { let (x, y) = (q.x.clamp(0, w), q.y.clamp(0, h)); ir(x, y, q.right().clamp(x, w) - x, q.bottom().clamp(y, h) - y) }; if q.w < 1 || q.h < 1 { return; }
@@ -91,17 +116,20 @@ impl Ov {
     fn render(&mut self) -> Vec<IR> {
         if self.idle() { return vec![]; }
         let full = ir(0, 0, self.m.b.w, self.m.b.h); let first = std::mem::take(&mut self.first); if self.back.is_none() { self.back = Some(Surface::new(full.w, full.h, true)); }
-        let s = self.s.clone(); let s = s.borrow(); let zoom = s.zoom && self.m.b.has(s.anchor.0 as f64, s.anchor.1 as f64); let sel = s.selection().map(|q| IR { x: q.x - self.m.b.x, y: q.y - self.m.b.y, ..q }); let mut dirty = std::mem::take(&mut self.marks);
+        let s = self.s.clone(); let s = s.borrow(); let zoom = s.zoom && self.m.b.has(s.anchor.0 as f64, s.anchor.1 as f64); let sel = s.selection().map(|q| IR { x: q.x - self.m.b.x, y: q.y - self.m.b.y, ..q }); let mut dirty = std::mem::take(&mut self.marks); let was = std::mem::take(&mut self.still);
         if zoom {
             let (ax, ay) = ((s.anchor.0 - self.m.b.x) as f64, (s.anchor.1 - self.m.b.y) as f64); let v = pixels::scale_view(&s.shot.img, ZOOM, ax - (s.lx - s.shot.x0 as f64) * ZOOM, ay - (s.ly - s.shot.y0 as f64) * ZOOM, full); self.back.as_mut().unwrap().px().copy_from_slice(&v); dirty = vec![full]; self.sel = sel;
         } else if first || self.zoomed || self.sel.is_some() != sel.is_some() { self.sel = sel; self.restore(full); dirty = vec![full]; }
-        else { let old = std::mem::replace(&mut self.sel, sel); if let (Some(a), Some(b)) = (old, sel) { if a != b { dirty.extend(minus(a, b)); dirty.extend(minus(b, a)); } } for q in dirty.clone() { self.restore(q); } }
-        self.zoomed = zoom; let marks = RefCell::new(vec![]); self.back.as_ref().unwrap().draw(|p| self.deco(p, &s, zoom, &marks)); unsafe { let _ = GdiFlush(); } self.marks = marks.into_inner(); if dirty.first() != Some(&full) { dirty.extend(&self.marks); } dirty
+        else { let old = std::mem::replace(&mut self.sel, sel); if let (Some(a), Some(b)) = (old, sel) { if a != b { dirty.extend(minus(a, b)); dirty.extend(minus(b, a)); } } for q in dirty.iter().chain(&was).copied().collect::<Vec<_>>() { self.restore(q); } }
+        self.zoomed = zoom; let mut still = vec![]; let flat = if zoom || s.mode != Mode::Area { vec![] } else { self.lines(&s, &mut still) }; let marks = RefCell::new(flat); let back = self.back.as_ref().unwrap(); let ui = self.m.k;
+        // Alan modunda Direct2D'ye yalnız imlecin çevresi (artı, büyüteç, boyut etiketi) kalır
+        let near = if zoom || s.mode != Mode::Area { full } else { let e = (if s.lens { 185. } else { 145. } * ui) as i32; ir(s.lx as i32 - self.m.b.x - e, s.ly as i32 - self.m.b.y - e, 2 * e, 2 * e) };
+        if self.here(&s, zoom) { back.draw_in(near, |p| self.deco(p, &s, zoom, &marks)); if s.start.is_none() { let (q, t) = self.hint_box(&s); back.draw_in(grow(q.ir(), 3), |p| { p.partial(); p.rr(q, q.h / 2., TAG); p.text(&t, pt(q.x + 16. * ui, q.y + 8. * ui), WHITE); }); still.push(grow(q.ir(), 3)); } } else if s.mode == Mode::Window { back.draw(|p| self.deco(p, &s, zoom, &marks)); } unsafe { let _ = GdiFlush(); } self.marks = marks.into_inner(); if dirty.first() != Some(&full) { dirty.extend(&self.marks); if still != was { dirty.extend(&was); dirty.extend(&still); } } self.still = still; dirty
     }
     fn deco(&self, p: &P, s: &Sess, zoom: bool, marks: &RefCell<Vec<IR>>) {
         let mark = |q: R| { let (x, y) = (q.x.floor() as i32 - 2, q.y.floor() as i32 - 2); marks.borrow_mut().push(ir(x, y, q.right().ceil() as i32 + 2 - x, q.bottom().ceil() as i32 + 2 - y)); }; let ui = self.m.k; let (w, h, ox, oy) = (self.m.b.w as f64, self.m.b.h as f64, self.m.b.x as f64, self.m.b.y as f64);
         let (ax, ay) = (s.anchor.0 as f64 - ox, s.anchor.1 as f64 - oy); let map = |x: f64, y: f64| if zoom { pt(ax + (x - s.lx) * ZOOM, ay + (y - s.ly) * ZOOM) } else { pt(x - ox, y - oy) }; let sel = s.selection(); let (cx, cy) = s.c();
-        if let Some(q) = sel {
+        if let Some(q) = sel.filter(|_| zoom || s.mode != Mode::Area) {
             let q = R::pts(map(q.x as f64, q.y as f64), map(q.right() as f64, q.bottom() as f64)); if zoom { p.geo(&g_minus(&g_rect(r(0., 0., w, h)), &g_rect(q)), argb(DIM as u8, 14, 14, 14)); } let b = r(q.x - 0.5, q.y - 0.5, q.w + 1., q.h + 1.);
             let ring = |t: f64| { let o = b.inflate(t, t); mark(r(o.x, o.y, o.w, 2. * t)); mark(r(o.x, o.bottom() - 2. * t, o.w, 2. * t)); mark(r(o.x, o.y, 2. * t, o.h)); mark(r(o.right() - 2. * t, o.y, 2. * t, o.h)); };
             if s.mode == Mode::Window { p.s_rect(b, INK, 6. * ui); p.s_rect(b, LIME, 3. * ui); ring(3. * ui + 1.); } else { // Çizgiler seçimin dışında kalır; koyu dış kenar limonu açık zeminde de görünür yapar
@@ -109,12 +137,10 @@ impl Ov {
                 let z = (8. * ui).round_ties_even(); if q.w > 3. * z && q.h > 3. * z { let c = r(q.right() - 0.5, q.bottom() - 0.5, z, z); p.rect(c, LIME); p.s_rect(c, INK, 1.); mark(c); } // logodaki ayrılan köşe
             }
         }
-        if !(zoom || !s.zoom && self.m.b.has(s.lx, s.ly)) { return; } let c = if zoom { pt(ax, ay) } else { map(cx as f64, cy as f64) }; let c = pt(c.x.floor() + 0.5, c.y.floor() + 0.5);
-        let hover = s.hover(); if let Some(q) = hover.and_then(|q| q.rf().offset(-ox, -oy).intersect(r(0., 0., w, h))) { // çerçeve pencerenin içinde kalır: tam ekran pencerede de görünür
-            let t = (1.5 * ui).round_ties_even().max(1.); let b = q.inflate(-t, -t); if b.w > 4. * t && b.h > 4. * t { p.s_rect(b, INK, 2. * t + 2.); p.s_rect(b, LIME, 2. * t); let e = t + 1.; for z in [r(q.x, q.y, q.w, t + e), r(q.x, q.bottom() - t - e, q.w, t + e), r(q.x, q.y, t + e, q.h), r(q.right() - t - e, q.y, t + e, q.h)] { mark(z); } }
-        }
+        if !self.here(s, zoom) { return; } let c = if zoom { pt(ax, ay) } else { map(cx as f64, cy as f64) }; let c = pt(c.x.floor() + 0.5, c.y.floor() + 0.5);
+        let hover = s.hover();
         if s.mode == Mode::Area {
-            if s.start.is_none() { for (col, pen) in [(argb(120, 0, 0, 0), Pen::Flat), (argb(200, 255, 255, 255), Pen::Dot)] { p.line(pt(0., c.y), pt(w, c.y), col, 1., pen); p.line(pt(c.x, 0.), pt(c.x, h), col, 1., pen); } mark(r(0., c.y, w, 0.)); mark(r(c.x, 0., 0., h)); }
+            if zoom && s.start.is_none() { for (col, pen) in [(argb(120, 0, 0, 0), Pen::Flat), (argb(200, 255, 255, 255), Pen::Dot)] { p.line(pt(0., c.y), pt(w, c.y), col, 1., pen); p.line(pt(c.x, 0.), pt(c.x, h), col, 1., pen); } mark(r(0., c.y, w, 0.)); mark(r(c.x, 0., 0., h)); }
             let a = 9. * ui; for (col, t, d) in [(WHITE, 3., a + 1.), (BLACK, 1., a)] { p.line(pt(c.x - d, c.y), pt(c.x + d, c.y), col, t, Pen::Flat); p.line(pt(c.x, c.y - d), pt(c.x, c.y + d), col, t, Pen::Flat); } mark(r(c.x - a - 1., c.y - a - 1., 2. * a + 2., 2. * a + 2.));
         } else { p.el(c, 6. * ui, 6. * ui, LIME); p.s_el(c, 6. * ui, 6. * ui, INK, 2. * ui); mark(r(c.x - 8. * ui, c.y - 8. * ui, 16. * ui, 16. * ui)); }
         if s.lens && !s.zoom {
@@ -125,8 +151,10 @@ impl Ov {
         }
         let lime = sel.is_some(); let t = text(&sel.or(hover).map_or_else(|| format!("{cx}, {cy}"), |q| format!("{} × {}", q.w, q.h)), Font::Plain, 12. * ui, 400); let (tw, th) = (t.w + 14. * ui, t.h + 6. * ui); let (mut x, mut y) = (c.x + 14. * ui, c.y + 14. * ui); if x + tw > w { x -= tw + 28. * ui; } if y + th > h { y -= th + 28. * ui; }
         p.rr(r(x, y, tw, th), 5. * ui, if lime { LIME } else { TAG }); p.text(&t, pt(x + 7. * ui, y + 3. * ui), if lime { INK } else { WHITE }); mark(r(x, y, tw, th));
-        if s.start.is_none() { let t = text(&s.hint, Font::Plain, 13. * ui, 400); let (tw, th) = (t.w + 32. * ui, t.h + 16. * ui); let q = r((w - tw) / 2., if s.ly - oy < 120. * ui { h - th - 70. * ui } else { 24. * ui }, tw, th); p.rr(q, th / 2., TAG); p.text(&t, pt(q.x + 16. * ui, q.y + 8. * ui), WHITE); mark(q); }
     }
+    fn here(&self, s: &Sess, zoom: bool) -> bool { zoom || !s.zoom && self.m.b.has(s.lx, s.ly) }
+    /// Üstteki yönergenin yeri ve metni. Ayrı çizilir: imleçle arasındaki boşluk taşınmaz.
+    fn hint_box(&self, s: &Sess) -> (R, Text) { let ui = self.m.k; let (w, h) = (self.m.b.w as f64, self.m.b.h as f64); let t = text(&s.hint, Font::Plain, 13. * ui, 400); let (tw, th) = (t.w + 32. * ui, t.h + 16. * ui); (r((w - tw) / 2., if s.ly - (self.m.b.y as f64) < 120. * ui { h - th - 70. * ui } else { 24. * ui }, tw, th), t) }
     pub fn image(&mut self) -> Option<Img> { self.back.as_mut().map(|b| b.to_img()) }
 }
 impl Win for Ov {

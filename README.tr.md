@@ -1,6 +1,6 @@
 <p align="right"><a href="README.md">English</a> · <b>Türkçe</b></p>
 
-<p align="center"><img src="docs/vizor.webp" width="100%" alt="Vizör: alan seç, işaretle, metni kopyala"></p>
+<p align="center"><img src="docs/vizor.webp" width="100%" alt="Vizör: alanı seç, işaretle, kişisel bilgileri gizle, metni kopyala"></p>
 
 <h1 align="center">Vizör</h1>
 <p align="center">Windows için ekran görüntüsü aracı: seç, işaretle, ölç, özel bilgileri gizle, metni oku.<br>
@@ -10,29 +10,34 @@ Rust ile yazılmış 3,1 MB'lık tek dosya. Başka bir şey kurmak gerekmez.</p>
 
 ## Neler yapar
 
+<table>
+<tr>
+<td width="50%"><img src="docs/pencere.webp" width="100%" alt="İmlecin altındaki pencere vurgulanır, tıklayınca yakalanır"><br><b>Tek tıkla pencere.</b> Sürüklersen alanı, tıklarsan imlecin altındaki pencereyi alır.</td>
+<td width="50%"><img src="docs/ekranlar.webp" width="100%" alt="Bir monitörde başlayıp ötekinde biten seçim"><br><b>Birden fazla monitör.</b> Hepsi aynı anda ve kendi pikselleriyle yakalanır; ölçekleri farklı olsa da.</td>
+</tr>
+<tr>
+<td><img src="docs/kaydirma.webp" width="100%" alt="Kayan sayfa tek uzun görüntüye dönüşür"><br><b>Kaydırmalı yakalama.</b> Alanı seç; Vizör kaydırır ve parçaları birleştirir. Elle de kaydırabilirsin.</td>
+<td><img src="docs/kesme.webp" width="100%" alt="Aradaki boş şerit çıkar ve iki yan birleşir"><br><b>Aradan kesme.</b> Gereksiz bölümü çıkarır; istersen birleştiği yere kesik çizgi koyar.</td>
+</tr>
+<tr>
+<td><img src="docs/yz.webp" width="100%" alt="Seçilen alan bir yapay zeka sohbetine yapıştırılır"><br><b>Yapay zekaya sor.</b> Seçtiğin hizmeti tarayıcında açar ve görüntüyü yapıştırır. Mesajı sen gönderirsin.</td>
+<td valign="top"><b>Kişisel bilgileri gizle.</b> <code>Ctrl+Shift+B</code> e-posta, telefon, IP adresi, kart, IBAN, kimlik numarası, anahtar ve parolaları bulup siler. Metin tanıma her şeyi yakalayamaz: paylaşmadan önce göz at.<br><br>Yukarıdaki animasyonda bulunan altı bilgiyi Vizör kendisi buldu.</td>
+</tr>
+</table>
+
+### Hepsi
+
 | | |
 |---|---|
 | **Yakala** | Alan, pencere, imlecin olduğu monitör, son alanı yeniden veya kayan uzun bir sayfa |
 | **İşaretle** | Ok, metin, kutu, elips, çizgi, serbest çizim, vurgulayıcı, numaralı adımlar, sahne ışığı, büyüteç |
-| **Gizle** | Pikselle, bulanıklaştır veya sil; e-posta, telefon, kart ve parolaları kendisi bulabilir |
-| **Kısalt** | Aradaki boş şeridi çıkarır, iki yanı birleştirir |
+| **Gizle** | Pikselle, bulanıklaştır veya sil; yalnız yazıları gizle; kişisel bilgileri kendisi bulsun |
 | **Oku** | Metin tanıma (OCR) ve QR kod, doğrudan panoya |
 | **Ölç** | Piksel olarak uzaklık, imlecin altındaki renk, içeriğe oturma |
-| **Ara** | Seçtiğin alanı Google Lens'te veya Bing'de arar |
+| **Ara** | Google Lens veya Bing ile görsel arama |
 | **Sun** | Geçişli arka plan, boşluk, gölge ve yuvarlak köşe |
-| **Elinin altında tut** | Görüntüyü öteki pencerelerin üstüne sabitle veya başka uygulamaya sürükle |
-
-## Birden fazla monitör
-
-<p align="center"><img src="docs/ekranlar.webp" width="820" alt="Bir monitörde başlayıp ötekinde biten seçim"></p>
-
-Bütün monitörler aynı anda ve kendi pikselleriyle yakalanır; ölçekleri farklı olsa da. Seçim birinde başlayıp ötekinde bitebilir.
-
-## Kaydırmalı yakalama
-
-<p align="center"><img src="docs/kaydirma.webp" width="820" alt="Kayan sayfa tek uzun görüntüye dönüşür"></p>
-
-Alanı seç; Vizör kaydırır, parçaları birleştirir ve sonucu düzenleyicide açar. İstersen elle de kaydırabilirsin.
+| **Elinin altında tut** | Görüntüyü öteki pencerelerin üstüne sabitle, başka uygulamaya sürükle veya geçmişte ara |
+| **HDR** | HDR açık monitörde renkleri normal ekrana göre düzeltir |
 
 ## Ekran görüntüleri
 
@@ -54,6 +59,7 @@ Görsellerdeki kişiler ve rakamlar örnektir.
 | `Ctrl+Shift+3` | Metin veya QR kod oku |
 | `Ctrl+Shift+4` | Görsel arama |
 | `Ctrl+Shift+5` | Kaydırmalı yakalama |
+| `Win+Shift+Y` | Yapay zekaya sor |
 
 Bir işe ikinci kısayol eklemek için Ayarlar'da satırındaki **+** düğmesine bas.
 
@@ -63,7 +69,7 @@ Bir işe ikinci kısayol eklemek için Ayarlar'da satırındaki **+** düğmesin
 
 **Araçlar:** `V` seç · `A` ok · `T` metin · `U` cetvel · `R` dikdörtgen · `G` arka plan · `F` serbest çizim · `M` büyüteç · `B` bulanıklaştır · `H` vurgulayıcı · `S` sahne ışığı · `C` sayaç · `O` elips · `L` çizgi · `K` aradan kes
 
-**Çıktı:** `Ctrl+Shift+C` kopyala · `Ctrl+S` kaydet · `Ctrl+Shift+S` farklı kaydet · `Ctrl+P` sabitle · `Ctrl+O` metni oku · `Ctrl+F` görsel ara · `Ctrl+Shift+B` kişisel bilgileri bul · `Ctrl+H` geçmiş
+**Çıktı:** `Ctrl+Shift+C` kopyala · `Ctrl+S` kaydet · `Ctrl+Shift+S` farklı kaydet · `Ctrl+P` sabitle · `Ctrl+O` metni oku · `Ctrl+F` görsel ara · `Ctrl+J` yapay zekaya sor · `Ctrl+Shift+B` kişisel bilgileri bul · `Ctrl+H` geçmiş
 
 **Renk:** `Tab` imlecin altındaki rengi kopyalar
 
@@ -73,7 +79,7 @@ Bir işe ikinci kısayol eklemek için Ayarlar'da satırındaki **+** düğmesin
 
 Bellekte yalnız kısayolları ve saatin yanındaki simgeyi bekleyen küçük bir parça kalır. Yakalama ve düzenleme ayrı bir süreçte çalışır; pencere kapanınca süreç de kapanır ve bellek Windows'a döner.
 
-| İki monitörlü tek bir bilgisayarda ölçüldü | |
+| İki monitörlü tek bir bilgisayarda, 1.2 sürümüyle ölçüldü | |
 |---|---|
 | Boştayken kullandığı özel bellek | yaklaşık 0,1 MB |
 | Kısayoldan seçim ekranına | yaklaşık 115 ms |
