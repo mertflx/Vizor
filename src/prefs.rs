@@ -1,5 +1,5 @@
 //! Ayarlar penceresi (SettingsWindow.xaml + .cs). Ölçüler DIP.
-use crate::{app, geom::*, gfx::*, icons, ocr, output, settings::{self, COMMANDS}, theme::{self, th}, toast, ui::*, win::{self, Core, Ev, Opt, Win, Wnd}};
+use crate::{ai, app, geom::*, gfx::*, icons, ocr, output, settings::{self, COMMANDS}, theme::{self, th}, toast, ui::*, win::{self, Core, Ev, Opt, Win, Wnd}};
 use std::{cell::RefCell, rc::Rc};
 use windows::core::PCWSTR;
 use windows::Win32::{Foundation::RECT, System::SystemInformation::GetLocalTime, UI::{HiDpi::AdjustWindowRectExForDpi, WindowsAndMessaging::*}};
@@ -8,15 +8,15 @@ const CLIENT: (f64, f64) = (604., 521.); // C#: 620×560 dış boyut
 const TOP: f64 = 72.; // sekme çizgisinin altı
 const WARN: Col = rgb(0xD9, 0x77, 0x06);
 // Öğe numaraları (1..=5 sekmeler)
-const AFTER: Id = 10; const ESC: Id = 11; const THEME: Id = 12; const LANG: Id = 13; const ENGINE: Id = 14; const COLOR: Id = 15;
-const CHECK: Id = 20; const JOIN: Id = 26; const MAXSCROLL: Id = 30; const FOLDER: Id = 31; const TEMPLATE: Id = 32;
+const AFTER: Id = 10; const ESC: Id = 11; const THEME: Id = 12; const LANG: Id = 13; const ENGINE: Id = 14; const COLOR: Id = 15; const AI: Id = 16; const DAYS: Id = 17;
+const CHECK: Id = 20; const JOIN: Id = 26; const HIST: Id = 27; const SHOW: Id = 28; const MAXSCROLL: Id = 30; const FOLDER: Id = 31; const TEMPLATE: Id = 32;
 const OPEN_DIR: Id = 40; const PICK_DIR: Id = 41; const FMT: Id = 42; const RESET: Id = 45; const TOKEN: Id = 50;
 const KEYBOARD: Id = 70; const DEFAULTS: Id = 71; const ADDLANG: Id = 72; const BAR: Id = 90; const KEY: Id = 100; const CLEARKEY: Id = 120; const PLUS: Id = 140; const KEY2: Id = 180; const CLEAR2: Id = 200; /** Satır numarası = komut + 20·sıra */ const SLOT: usize = 20;
 
-const TABS: [(&str, &str); 5] = [("gear", "Genel"), ("key", "Kısayollar"), ("save", "Kaydetme"), ("ocr", "OCR ve Arama"), ("", "Hakkında")];
+const TABS: [(&str, &str); 5] = [("gear", "Genel"), ("key", "Kısayollar"), ("save", "Kaydetme"), ("ocr", "OCR ve Yapay Zeka"), ("", "Hakkında")];
 const CHECKS: [&str; 6] = ["Yakalayınca panoya kopyala", "Yakalayınca klasöre kaydet", "Kopyalama veya kaydetmeden sonra pencereyi gizle", "Çizim taşınca tuvali genişlet", "Bildirimleri göster", "Windows ile başlat"];
 const TOKENS: [(&str, &str); 16] = [("%Y", "yıl"), ("%y", "yıl (2 hane)"), ("%m", "ay (sayı)"), ("%b", "ay (kısa ad)"), ("%B", "ay (tam ad)"), ("%d", "gün"), ("%j", "yılın günü"), ("%A", "gün adı"), ("%a", "gün adı (kısa)"), ("%W", "hafta"), ("%H", "saat (24)"), ("%I", "saat (12)"), ("%p", "ÖÖ / ÖS"), ("%M", "dakika"), ("%S", "saniye"), ("%Q", "çeyrek")];
-const ABOUT: [(&str, &str); 5] = [("area", "Alan yakala"), ("full", "Tam ekran"), ("ocr", "Metin / QR tanı"), ("search", "Görsel ara"), ("scroll", "Kaydırmalı yakala")];
+const ABOUT: [(&str, &str); 6] = [("area", "Alan yakala"), ("full", "Tam ekran"), ("ocr", "Metin / QR tanı"), ("search", "Görsel ara"), ("scroll", "Kaydırmalı yakala"), ("ai", "Yapay zekaya sor")];
 
 thread_local! { static CUR: RefCell<Option<Rc<Wnd<Prefs>>>> = const { RefCell::new(None) }; }
 fn get() -> Option<Rc<Wnd<Prefs>>> { CUR.with_borrow(|w| w.clone()).filter(|w| w.c.alive()) }
@@ -59,13 +59,15 @@ fn choices(id: Id, langs: &Option<Vec<(String, String)>>) -> (Vec<(String, Strin
         THEME => (fixed(&[("system", "Sistem"), ("light", "Açık"), ("dark", "Koyu")]), s.theme),
         LANG => { let mut v = fixed(&[("", "Otomatik")]); v.extend(langs.iter().flatten().cloned()); (v, s.ocr_language) }
         ENGINE => (fixed(&[("google", "Google Lens"), ("bing", "Bing")]), s.search_engine),
+        DAYS => (fixed(&[("7", "7 gün"), ("30", "30 gün"), ("90", "90 gün"), ("365", "1 yıl"), ("0", "Süresiz")]), s.history_days.to_string()),
+        AI => (ai::SERVICES.iter().map(|x| (x.0.to_string(), x.1.to_string())).collect(), s.ai_service),
         _ => (fixed(&[("hex", "HEX"), ("hexplain", "HEX (# olmadan)"), ("rgb", "RGB"), ("hsl", "HSL"), ("oklch", "OKLCH")]), s.color_format),
     };
     let i = v.iter().position(|x| x.0 == cur).or_else(|| (id != LANG || langs.is_some()).then_some(0));
     (v, i)
 }
 fn choose(id: Id, v: String) {
-    settings::with(|s| match id { AFTER => s.after_area = v, ESC => s.esc_action = v, THEME => s.theme = v, LANG => s.ocr_language = v, ENGINE => s.search_engine = v, _ => s.color_format = v });
+    settings::with(|s| match id { AFTER => s.after_area = v, ESC => s.esc_action = v, THEME => s.theme = v, LANG => s.ocr_language = v, ENGINE => s.search_engine = v, AI => s.ai_service = v, DAYS => s.history_days = v.parse().unwrap_or(30), _ => s.color_format = v });
     settings::save(); if id == THEME { theme::apply(); }
 }
 fn launch(target: &'static str) { win::defer(move || if let Err(e) = output::open_url(target) { toast::show("Hata: açılamadı", &e, vec![]); }); }
@@ -206,6 +208,11 @@ impl Prefs {
             if cx + tw + 6. > right + 0.5 && cx > x { cx = x; y += 31.; }
             self.button(p, TOKEN + i as Id, r(cx, y, tw, 25.), &t, false); cx += tw + 6.;
         }
+        y += 31.; head(&mut y, "Kalıcı geçmiş");
+        let keep = settings::with(|s| s.keep_history); self.check(p, HIST, x, y + 4., "Yakalanan görüntüleri bu bilgisayarda sakla", keep); y += 34.;
+        self.combo(p, DAYS, x, y, "Saklama süresi"); y += 38.;
+        let t = text16(&"Sansürlenmeden önceki hali saklanır. En çok 1 GB; dolunca en eskiler silinir.".encode_utf16().collect::<Vec<_>>(), Font::Ui, 12., 400, Some(right - x)); p.text(&t, pt(x, y), col.subtle); y += t.h.round() + 10.;
+        self.text_button(p, SHOW, x, y, 31., "Geçmişi aç");
         self.end_scroll(c, p, v, y + 31. + 18.);
     }
     fn ocr_page(&mut self, c: &Core, p: &P, w: f64, h: f64) {
@@ -217,6 +224,8 @@ impl Prefs {
         let join = settings::with(|s| s.ocr_join_lines); self.check(p, JOIN, 32., y + 4., "Satır sonlarını kaldır", join); y += 26. + 18.;
         self.combo(p, ENGINE, 32., y, "Görsel arama servisi"); y += 30.;
         note(&mut y, "Görsel arama, seçtiğin alanı bu servise yükler.");
+        y += 18.; self.combo(p, AI, 32., y, "Yapay zeka"); y += 30.;
+        note(&mut y, "Görüntü panoya kopyalanır, sohbet varsayılan tarayıcıda açılır ve görüntü mesaj kutusuna yapıştırılır. Göndermek sana kalır.");
         y += 18.; self.combo(p, COLOR, 32., y, "Renk biçimi"); y += 30.;
         self.end_scroll(c, p, v, y + 18.);
     }
@@ -288,7 +297,7 @@ impl Prefs {
     fn toggle(&mut self, id: Id) {
         if id == CHECK + 5 { app::set_autostart(!self.auto); self.auto = app::autostart(); return; }
         settings::with(|s| match id {
-            JOIN => s.ocr_join_lines = !s.ocr_join_lines,
+            JOIN => s.ocr_join_lines = !s.ocr_join_lines, HIST => s.keep_history = !s.keep_history,
             _ if id >= FMT => s.format = ["png", "jpg", "auto"][(id - FMT) as usize].into(),
             _ => { let b = [&mut s.auto_copy, &mut s.auto_save, &mut s.hide_after_export, &mut s.expand_canvas, &mut s.show_toasts]; let b = b.into_iter().nth((id - CHECK) as usize).unwrap(); *b = !*b; }
         });
@@ -297,11 +306,12 @@ impl Prefs {
     fn click(&mut self, c: &Core, id: Id) {
         match id {
             1..=5 => self.switch(id as usize - 1),
-            CHECK..=JOIN | 42..=44 => { self.set_focus(Some(c), id); self.toggle(id); }
+            CHECK..=HIST | 42..=44 => { self.set_focus(Some(c), id); self.toggle(id); }
             OPEN_DIR => win::defer(|| { let f = settings::with(|s| s.folder.clone()); if let Err(e) = std::fs::create_dir_all(&f).map_err(|e| e.to_string()).and_then(|_| output::open_url(&f)) { toast::show("Hata: klasör açılamadı", &e, vec![]); } }),
             PICK_DIR => { let h = c.hwnd; win::defer(move || { let start = settings::with(|s| s.folder.clone()); if let Some(d) = output::pick_folder(h, &start) { let d = d.to_string_lossy().into_owned(); settings::with(|s| s.folder = d.clone()); settings::save(); back(|p| { p.f[1].set(&d); p.f[1].c = 0; p.f[1].a = 0; }); } }) }
             RESET => self.set_template(&settings::Settings::default().template),
             50..=65 => { self.set_focus(Some(c), TEMPLATE); self.f[2].insert(TOKENS[(id - TOKEN) as usize].0); self.template_changed(); }
+            SHOW => win::defer(crate::library::open),
             KEYBOARD => launch("ms-settings:easeofaccess-keyboard"),
             ADDLANG => launch("ms-settings:regionlanguage"),
             DEFAULTS => { self.stop_rec(); settings::with(|s| { s.hotkeys2.clear(); for (id, _, def) in COMMANDS { s.hotkeys.insert(id.into(), def.into()); } }); self.keys_changed(); }
@@ -320,9 +330,9 @@ impl Prefs {
             if let Some(q) = self.ui.rect_of(next) { let v = self.ext[self.tab].0; if q.y <= v.y || q.bottom() >= v.bottom() { self.scroll_to(self.off[self.tab] + q.center().y - v.center().y); } } else { let e = self.ext[self.tab].1; self.scroll_to(if d > 0 && i > 0 { e } else { 0. }); }
         } else if (MAXSCROLL..=TEMPLATE).contains(&id) {
             if vk == 0x0D && id == MAXSCROLL { self.commit(); } else { match self.f[(id - MAXSCROLL) as usize].key(vk, None) { Ed::No => return false, Ed::Changed if id == TEMPLATE => self.template_changed(), _ => {} } }
-        } else if (AFTER..=COLOR).contains(&id) && (vk == 0x26 || vk == 0x28) {
+        } else if (AFTER..=DAYS).contains(&id) && (vk == 0x26 || vk == 0x28) {
             let (v, i) = choices(id, &self.langs); let i = i.unwrap_or(0); let j = if vk == 0x26 { i.saturating_sub(1) } else { (i + 1).min(v.len() - 1) }; if i != j { choose(id, v[j].0.clone()); }
-        } else if vk == 0x20 && matches!(id, CHECK..=JOIN | 42..=44) { self.toggle(id); } else { return false; }
+        } else if vk == 0x20 && matches!(id, CHECK..=HIST | 42..=44) { self.toggle(id); } else { return false; }
         c.redraw(); true
     }
 }
@@ -337,7 +347,7 @@ impl Win for Prefs {
     fn ev(&mut self, c: &Rc<Core>, e: &Ev) -> bool {
         match self.ui.ev(c, e) {
             Out::Down(id, n) => match id {
-                AFTER..=COLOR => { self.set_focus(Some(c), id); if std::mem::take(&mut self.skip) != id { self.drop_menu(c, id); } }
+                AFTER..=DAYS => { self.set_focus(Some(c), id); if std::mem::take(&mut self.skip) != id { self.drop_menu(c, id); } }
                 MAXSCROLL..=TEMPLATE => { self.set_focus(Some(c), id); self.field_mouse(id, true, n); if n == 1 { self.drag = id; } c.redraw(); }
                 BAR => self.grab = Some(self.ui.mouse.y - self.thumb().y),
                 _ => {}
@@ -359,7 +369,7 @@ impl Win for Prefs {
             // Açık listenin kutusuna tıklamak yalnız listeyi kapatır (tık menüden önce buraya etkinleştirme getirir)
             Ev::Active(true) => {
                 self.skip = 0;
-                if self.menu.take().is_some_and(|m| m.alive()) && win::key_async(1) { let (x, y) = win::cursor(); let (ox, oy) = c.to_screen(pt(0., 0.)); let id = self.ui.at(pt((x - ox) as f64, (y - oy) as f64) / c.k.get()); if (AFTER..=COLOR).contains(&id) { self.skip = id; } }
+                if self.menu.take().is_some_and(|m| m.alive()) && win::key_async(1) { let (x, y) = win::cursor(); let (ox, oy) = c.to_screen(pt(0., 0.)); let id = self.ui.at(pt((x - ox) as f64, (y - oy) as f64) / c.k.get()); if (AFTER..=DAYS).contains(&id) { self.skip = id; } }
             }
             Ev::Close => { self.commit(); return false; }
             Ev::Destroyed => { self.commit(); self.stop_rec(); self.menu = None; CUR.with_borrow_mut(|w| *w = None); }

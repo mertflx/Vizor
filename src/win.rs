@@ -201,13 +201,24 @@ pub fn grab(q: IR) -> Img { unsafe {
     let scr = GetDC(None); let dc = CreateCompatibleDC(Some(scr)); let bi = BITMAPINFO { bmiHeader: BITMAPINFOHEADER { biSize: 40, biWidth: q.w, biHeight: -q.h, biPlanes: 1, biBitCount: 32, ..Default::default() }, ..Default::default() };
     let mut bits = std::ptr::null_mut(); let bmp = CreateDIBSection(Some(dc), &bi, DIB_RGB_COLORS, &mut bits, None, 0).expect("Ekran belleği ayrılamadı"); let old = SelectObject(dc, bmp.into()); let _ = BitBlt(dc, 0, 0, q.w, q.h, Some(scr), q.x, q.y, SRCCOPY | CAPTUREBLT); let _ = GdiFlush();
     let n = q.w as usize * q.h as usize; let mut v: Vec<u8> = Vec::with_capacity(n * 4); let s = std::slice::from_raw_parts(bits as *const u32, n); let d = v.as_mut_ptr() as *mut u32; for i in 0..n { d.add(i).write_unaligned(s[i] | 0xFF00_0000); } v.set_len(n * 4);
-    SelectObject(dc, old); let _ = DeleteObject(bmp.into()); let _ = DeleteDC(dc); ReleaseDC(None, scr); Raster::new(q.w, q.h, v)
+    SelectObject(dc, old); let _ = DeleteObject(bmp.into()); let _ = DeleteDC(dc); ReleaseDC(None, scr); crate::hdr::fix(q, &mut v); Raster::new(q.w, q.h, v)
 } }
+/// Bölgenin ortasındaki pencerenin (uygulama, başlık) adı; kendi pencerelerimiz atlanır.
+pub fn label_at(q: IR) -> (String, String) {
+    use windows::Win32::System::Threading::*; let (x, y) = ((q.x + q.w / 2) as f64, (q.y + q.h / 2) as f64); let mut pid = 0;
+    let Some((h, _)) = windows_on_screen().into_iter().find(|(h, w)| w.has(x, y) && unsafe { GetWindowThreadProcessId(*h, Some(&mut pid)); pid != GetCurrentProcessId() }) else { return Default::default() };
+    unsafe {
+        let mut b = [0u16; 512]; let n = GetWindowTextW(h, &mut b); let title = String::from_utf16_lossy(&b[..n as usize]); let mut app = String::new();
+        if let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) { let mut b = [0u16; 1024]; let mut n = b.len() as u32; if QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, PWSTR(b.as_mut_ptr()), &mut n).is_ok() { let f = PathBuf::from(String::from_utf16_lossy(&b[..n as usize])); if let Some(s) = f.file_stem() { let s = s.to_string_lossy(); let mut c = s.chars(); app = c.next().map(|a| a.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default(); } } let _ = CloseHandle(p); }
+        (app, title)
+    }
+}
 /// Görünen üst düzey pencereler, üstten alta.
-pub fn visible_windows() -> Vec<IR> {
+pub fn visible_windows() -> Vec<IR> { windows_on_screen().into_iter().map(|w| w.1).collect() }
+fn windows_on_screen() -> Vec<(HWND, IR)> {
     unsafe extern "system" fn f(h: HWND, l: LPARAM) -> BOOL { unsafe {
-        let v = &mut *(l.0 as *mut Vec<IR>); if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() { return BOOL(1); } let mut cl = 0i32; if DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cl as *mut _ as _, 4).is_ok() && cl != 0 { return BOOL(1); }
-        let mut b = [0u16; 128]; let n = GetClassNameW(h, &mut b); let c = String::from_utf16_lossy(&b[..n as usize]); if c == "Progman" || c == "WorkerW" || GetWindowLongW(h, GWL_EXSTYLE) & 0x20 != 0 { return BOOL(1); } let q = win_rect(h); if q.w > 8 && q.h > 8 { v.push(q); } BOOL(1)
+        let v = &mut *(l.0 as *mut Vec<(HWND, IR)>); if !IsWindowVisible(h).as_bool() || IsIconic(h).as_bool() { return BOOL(1); } let mut cl = 0i32; if DwmGetWindowAttribute(h, DWMWA_CLOAKED, &mut cl as *mut _ as _, 4).is_ok() && cl != 0 { return BOOL(1); }
+        let mut b = [0u16; 128]; let n = GetClassNameW(h, &mut b); let c = String::from_utf16_lossy(&b[..n as usize]); if c == "Progman" || c == "WorkerW" || GetWindowLongW(h, GWL_EXSTYLE) & 0x20 != 0 { return BOOL(1); } let q = win_rect(h); if q.w > 8 && q.h > 8 { v.push((h, q)); } BOOL(1)
     } }
     let mut v = vec![]; unsafe { let _ = EnumWindows(Some(f), LPARAM(&mut v as *mut _ as isize)); } v
 }
@@ -216,7 +227,7 @@ pub struct Shot { pub img: Img, pub x0: i32, pub y0: i32, pub mons: Vec<Mon>, pu
 impl Shot {
     pub fn take() -> Shot {
         let mons = monitors(); let x0 = mons.iter().map(|m| m.b.x).min().unwrap(); let y0 = mons.iter().map(|m| m.b.y).min().unwrap(); let x1 = mons.iter().map(|m| m.b.right()).max().unwrap(); let y1 = mons.iter().map(|m| m.b.bottom()).max().unwrap();
-        let img = grab(ir(x0, y0, x1 - x0, y1 - y0)); let fg = unsafe { GetForegroundWindow() }; Shot { img, x0, y0, mons, wins: visible_windows(), active: (!fg.is_invalid()).then(|| win_rect(fg)) }
+        let img = grab(ir(x0, y0, x1 - x0, y1 - y0)); crate::hdr::release(); let fg = unsafe { GetForegroundWindow() }; Shot { img, x0, y0, mons, wins: visible_windows(), active: (!fg.is_invalid()).then(|| win_rect(fg)) }
     }
     pub fn crop(&self, q: IR) -> Img { self.img.crop(ir(q.x - self.x0, q.y - self.y0, q.w, q.h)) }
 }

@@ -1,5 +1,5 @@
 //! İşçi süreç: yakalama komutları, düzenleyici geçmişi, bildirimli eylemler. Görünen pencere kalmayınca oturumu diske bırakıp kapanır.
-use crate::{canvas::DocRef, daemon, doc::Doc, editor, geom::*, ocr, output, overlay::{self, Mode}, scroll, session, settings, toast, ui::{menu, mi, sep, Mi}, win::*};
+use crate::{ai, canvas::DocRef, daemon, doc::Doc, editor, geom::*, ocr, output, overlay::{self, Mode}, scroll, session, settings, toast, ui::{menu, mi, sep, Mi}, win::*};
 use std::{cell::{Cell, RefCell}, path::Path, rc::Rc};
 use windows::core::*;
 use windows::Win32::{Foundation::*, System::{DataExchange::COPYDATASTRUCT, Registry::*, Threading::*}, UI::WindowsAndMessaging::*};
@@ -38,20 +38,23 @@ pub fn run(id: &str) { let id = id.to_string(); defer(move || { if BUSY.get() { 
 /// Menü ya da tepsi kapanıp görüntüye girmesin.
 fn later(id: &'static str) { after(220, move || run(id)); }
 fn exec(id: &str) {
-    match id { "reopen" => return show_editor(), "clipboard" => return match output::read_clipboard() { Some(i) => open_editor(i, None), None => toast::show("Panoda görsel yok", "", vec![]) }, "settings" => return crate::prefs::open(), "quit" => { daemon::post(WM_CLOSE); return; } _ if !settings::COMMANDS.iter().any(|c| c.0 == id) && id != "add" => return, _ => {} }
+    match id { "reopen" => return show_editor(), "clipboard" => return match output::read_clipboard() { Some(i) => open_editor(i, None), None => toast::show("Panoda görsel yok", "", vec![]) }, "settings" => return crate::prefs::open(), "history" => return crate::library::open(), "quit" => { daemon::post(WM_CLOSE); return; } _ if !settings::COMMANDS.iter().any(|c| c.0 == id) && id != "add" => return, _ => {} }
     BUSY.set(true); let ed = editor::get(); let was = ed.as_ref().is_some_and(|e| e.c.visible() && unsafe { !IsIconic(e.c.hwnd).as_bool() }); let back = || if was { if let Some(e) = editor::get() { e.c.show(true); e.c.activate(); } }; if was { ed.unwrap().c.hide(); flush(); sleep(90); }
     if id == "delayed" { for i in (1..=3).rev() { toast::show(&format!("{i}…"), "", vec![]); sleep(1000); } } if toast::hide() { flush(); sleep(50); }
     if id == "repeat" { session(); } let shot = Rc::new(Shot::take()); let cur = cursor(); let last = A.with_borrow(|a| a.area);
     let q = match (id, last, shot.active) {
         ("full" | "delayed", ..) => Some(mon_at(cur.0 as f64, cur.1 as f64).b), ("repeat", Some(q), _) => Some(q), ("activewindow", _, Some(q)) => Some(q), ("window", ..) => overlay::pick(shot.clone(), Mode::Window, "Yakalanacak pencereye tıkla  •  Esc: vazgeç"),
-        _ => overlay::pick(shot.clone(), Mode::Area, match id { "ocr" => "Metni tanınacak alanı seç", "search" => "Görsel aranacak alanı seç", "scroll" => "Kaydırılacak alanı seç", "scrollmanual" => "Alanı seç, sonra kendin kaydır", _ => "Alan seç  •  L: büyüteç  •  Z: yakınlaş  •  Enter: tüm ekran" }),
+        _ => overlay::pick(shot.clone(), Mode::Area, match id { "ocr" => "Metni tanınacak alanı seç", "search" => "Görsel aranacak alanı seç", "ai" => "Yapay zekaya sorulacak alanı seç", "scroll" => "Kaydırılacak alanı seç", "scrollmanual" => "Alanı seç, sonra kendin kaydır", _ => "Sürükle: alan  •  Tıkla: pencere  •  L: büyüteç  •  Z: yakınlaş  •  Enter: tüm ekran" }),
     };
     let Some(q) = q else { back(); return }; if matches!(id, "area" | "repeat") { A.with_borrow_mut(|a| a.area = Some(q)); session(); }
-    if matches!(id, "scroll" | "scrollmanual") { drop(shot); if let Some(i) = scroll::run(q, id == "scroll", Rc::new(Cell::new(false))) { open_editor(i, Some(q)); } return; }
-    let img = shot.crop(q); drop(shot); if id == "ocr" { back(); run_ocr(img); return; } if id == "search" { back(); run_search(img); return; }
+    if matches!(id, "scroll" | "scrollmanual") { drop(shot); if let Some(i) = scroll::run(q, id == "scroll", Rc::new(Cell::new(false))) { remember(&i, q); open_editor(i, Some(q)); } return; }
+    let img = shot.crop(q); drop(shot); if id == "ocr" { back(); run_ocr(img); return; } if id == "search" { back(); run_search(img); return; } if id == "ai" { back(); run_ai(img, None); return; } remember(&img, q);
     if id == "add" && editor::with(|e, _| { if e.cv.doc.is_some() { e.cv.add_image(img.clone(), true); true } else { false } }) == Some(true) { show_editor_at(); return; }
     if settings::with(|s| s.auto_copy) { output::copy_image(&img); } if settings::with(|s| s.auto_save) { save_image(&img, false, HWND::default()); } if matches!(id, "area" | "repeat") && settings::with(|s| s.after_area == "thumbnail") { crate::thumb::open(img, cur.0, cur.1); return; } open_editor(img, Some(q));
 }
+
+/// Açıksa kalıcı geçmişe ekler; kapalıyken pencere adına bile bakmaz.
+fn remember(i: &Img, q: IR) { if settings::with(|s| s.keep_history) { let (app, title) = label_at(q); crate::library::add(i.clone(), app, title); } else { crate::library::expire(settings::with(|s| s.history_days)); } }
 
 // ---- Düzenleyici ve geçmiş ----
 pub fn open_editor(i: Img, at: Option<IR>) { open_doc(Doc::new(i), at) }
@@ -95,6 +98,13 @@ pub fn pin(i: Img, x: i32, y: i32) { crate::pin::open(i, x, y); }
 pub fn run_search(i: Img) {
     match crate::search::open(&i, &settings::with(|s| s.search_engine.clone())) { Ok(_) => { daemon::post(daemon::SWEEP); toast::show("Görsel arama tarayıcıda açılıyor", "Sonuç gelmezse görseli kopyalayıp arama sayfasına yapıştırabilirsin.", vec![("Görseli kopyala".into(), Rc::new(move || { output::copy_image(&i); }))]); } Err(e) => toast::show("Hata: görsel arama açılamadı", &e, vec![]) }
 }
+/// Görüntüyü yapay zeka sohbetinde açar. `service` boşsa ayarlardaki hizmet.
+pub fn run_ai(i: Img, service: Option<&'static str>) {
+    let id = service.map_or_else(|| settings::with(|s| s.ai_service.clone()), String::from); let (n, url) = (ai::name(&id), ai::url(&id)); if !output::copy_image(&i) { toast::show("Hata: pano meşgul", "Tekrar dene.", vec![]); return; }
+    if id == "opencode" && !ai::opencode_up() { toast::show("OpenCode çalışmıyor", "Görüntü panoda. OpenCode başlatılsın mı?", vec![("Başlat".into(), Rc::new(move || { let b = ai::before(); if !output::copy_image(&i) { return; } match ai::opencode_start() { Ok(_) => paste_into(n, url, b, 90), Err(e) => toast::show("Hata: OpenCode başlatılamadı", &e, vec![]) } }))]); return; }
+    let b = ai::before(); match output::open_url(url) { Ok(_) => { toast::show(&format!("{n} açılıyor"), "Görüntü mesaj kutusuna yapıştırılacak.", vec![]); paste_into(n, url, b, 40); } Err(e) => toast::show("Hata: tarayıcı açılamadı", &e, vec![]) }
+}
+fn paste_into(n: &'static str, url: &'static str, b: ai::Before, secs: u64) { let seq = ai::clip_seq(); bg(move || ai::paste_when_ready(url, b, seq, std::time::Duration::from_secs(secs)), move |ok| if !ok && ai::clip_seq() == seq { toast::show(&format!("{n} yazı kutusu bulunamadı"), "Görüntü panoda: kutuya tıklayıp Ctrl+V bas.", vec![]); }); }
 pub fn run_ocr(i: Img) {
     let s = settings::cur(); bg(move || ocr::read(&i, &s.ocr_language, s.ocr_join_lines), |x| { match x {
         Ok((t, _)) if t.is_empty() => toast::show("Metin bulunamadı", "", vec![]),
@@ -116,7 +126,7 @@ pub fn set_autostart(on: bool) { unsafe { if on { let s: Vec<u16> = format!("\"{
 fn tray_menu() {
     let k = |i: &str| settings::with(|s| s.hotkeys.get(i).cloned().unwrap_or_default()); let m = |t: &str, ic: &'static str, id: &'static str| -> Mi { mi(t, ic, &k(id), move || later(id)) }; let (x, y) = cursor();
     let more = mi("Diğer", "more", "", || {}).sub(vec![m("Son alanı tekrarla", "", "repeat"), m("Etkin pencereyi yakala", "", "activewindow"), m("Pencere seç", "", "window"), m("3 sn gecikmeli yakala", "", "delayed"), m("Elle kaydırmalı yakala", "", "scrollmanual"), sep(), mi("Dosya aç…", "", "", open_dialog), m("Panodan yükle", "paste", "clipboard")]);
-    menu(vec![m("Düzenleyiciyi aç", "edit", "reopen"), sep(), m("Tam ekran yakala", "max", "full"), m("Alan yakala", "crop", "area"), m("Kaydırmalı yakala", "save", "scroll"), m("Metin / QR tanı", "ocr", "ocr"), m("Görsel ara", "search", "search"), more, sep(),
-        mi("Önceki görüntü", "undo", "", || history(if editor::get().is_some_and(|e| e.c.visible()) { -1 } else { 0 })), mi("Ayarlar", "gear", "", crate::prefs::open), mi("Çıkış", "close", "", || run("quit"))], ir(x, y, 0, 0), None);
+    menu(vec![m("Düzenleyiciyi aç", "edit", "reopen"), sep(), m("Tam ekran yakala", "max", "full"), m("Alan yakala", "crop", "area"), m("Kaydırmalı yakala", "save", "scroll"), m("Metin / QR tanı", "ocr", "ocr"), m("Görsel ara", "search", "search"), m("Yapay zekaya sor", "ai", "ai"), more, sep(),
+        mi("Önceki görüntü", "undo", "", || history(if editor::get().is_some_and(|e| e.c.visible()) { -1 } else { 0 })), m("Geçmiş", "history", "history"), mi("Ayarlar", "gear", "", crate::prefs::open), mi("Çıkış", "close", "", || run("quit"))], ir(x, y, 0, 0), None);
 }
 pub fn data(s: &str) -> (Vec<u16>, COPYDATASTRUCT) { let v: Vec<u16> = s.encode_utf16().collect(); let c = COPYDATASTRUCT { dwData: 0x565A, cbData: v.len() as u32 * 2, lpData: v.as_ptr() as _ }; (v, c) }

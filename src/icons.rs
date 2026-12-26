@@ -6,6 +6,7 @@ pub fn icon(n: &str) -> &'static str {
         "pin" => "M8,4 H16 M9,4 V11 L6,14 H18 L15,11 V4 M12,14 V21",
         "search" => "M4,9 V4 H9 M15,4 H20 V9 M4,15 V20 H9 M7.5,11.5 A4,4 0 1 1 15.5,11.5 A4,4 0 1 1 7.5,11.5 Z M14.5,14.5 L20.5,20.5",
         "ocr" => "M4,9 V4 H9 M15,4 H20 V9 M4,15 V20 H9 M20,15 V20 H15 M8.5,8.5 H15.5 M12,8.5 V16",
+        "ai" => "M5,4 H19 A2,2 0 0 1 21,6 V15 A2,2 0 0 1 19,17 H11 L6,21 V17 H5 A2,2 0 0 1 3,15 V6 A2,2 0 0 1 5,4 Z M12,6 C12.5,9 13.5,10 16.5,10.5 C13.5,11 12.5,12 12,15 C11.5,12 10.5,11 7.5,10.5 C10.5,10 11.5,9 12,6",
         "drag" => "M11,4 H4 V20 H20 V13 M14,4 H20 V10 M20,4 L11,13",
         "Select" => "M5,4 L19,10.5 L13,13 L10.5,19 Z",
         "Arrow" => "M5,19 L19,5 M9,5 H19 V15",
@@ -23,6 +24,8 @@ pub fn icon(n: &str) -> &'static str {
         "Counter" => "M3.5,12 A8.5,8.5 0 1 1 20.5,12 A8.5,8.5 0 1 1 3.5,12 Z M10.5,8.5 H12.5 V16",
         "Oval" => "M3.5,12 A8.5,6.5 0 1 1 20.5,12 A8.5,6.5 0 1 1 3.5,12 Z",
         "Line" => "M5,19 L19,5",
+        "history" => "M3.5,12 A8.5,8.5 0 1 0 6,6 M3.5,4.5 V8.5 H7.5 M12,7.5 V12 L15,14",
+        "Cut" => "M5,8.5 V4 H19 V8.5 M5,15.5 V20 H19 V15.5 M3,12 H5.5 M9,12 H15 M18.5,12 H21",
         "paste" => "M4,5 H20 V19 H4 Z M4,16 L9,11 L13,15 L15.5,12.5 L20,17 M15.0,8.2 H16.0 V9.2 H15.0 Z",
         "crop" => "M7,3 V17 H21 M3,7 H17 V21",
         "fit" => "M9,4 V9 H4 M15,4 V9 H20 M9,20 V15 H4 M15,20 V15 H20",
@@ -40,6 +43,6 @@ pub fn icon(n: &str) -> &'static str {
     }
 }
 #[cfg_attr(not(test), allow(dead_code))]
-pub const ALL: &[&str] = &["copy", "save", "pin", "search", "ocr", "drag", "Select", "Arrow", "Text", "Ruler", "Rect", "Backdrop", "Pen", "Magnifier", "more", "addcap", "Blur", "Highlight", "Spotlight", "Counter", "Oval", "Line", "paste", "crop", "fit", "pad", "erase", "close", "undo", "redo", "edit", "gear", "key", "min", "max"];
+pub const ALL: &[&str] = &["copy", "save", "pin", "search", "ai", "ocr", "drag", "Select", "Arrow", "Text", "Ruler", "Rect", "Backdrop", "Pen", "Magnifier", "more", "addcap", "Blur", "Highlight", "Spotlight", "Counter", "Oval", "Line", "Cut", "history", "paste", "crop", "fit", "pad", "erase", "close", "undo", "redo", "edit", "gear", "key", "min", "max"];
 pub const MARK: &str = "M0,0 H56 V26 H26 V56 H0 Z M33,33 H56 V56 H33 Z";
 pub const WORD: &str = "M0,0 H16.5 L30,39 L43.5,0 H60 L38,60 H22 Z M66,0 H81 V60 H66 Z M66,-23 H81 V-8 H66 Z M90,0 H139 V12.5 L109,47 H139 V60 H89 V47.5 L119,13 H90 Z M146,30 A31.5,31.5 0 1 1 209,30 A31.5,31.5 0 1 1 146,30 Z M161,30 A16.5,17.5 0 1 0 194,30 A16.5,17.5 0 1 0 161,30 Z M159,-23 H174 V-8 H159 Z M181,-23 H196 V-8 H181 Z M217,0 H231.5 V8.5 C235,2 241,-1 249.500,-1 V14 C238,14 232,20 232,32 V60 H217 Z";

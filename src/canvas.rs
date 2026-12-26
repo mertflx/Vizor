@@ -5,7 +5,7 @@ use std::{cell::RefCell, rc::Rc};
 use windows::core::PCWSTR;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-#[derive(Clone, Copy, PartialEq, Debug)] pub enum Drag { None, Pan, ZoomRect, Marquee, MoveMarquee, SizeMarquee, Create, Move, Handle }
+#[derive(Clone, Copy, PartialEq, Debug)] pub enum Drag { None, Pan, ZoomRect, Marquee, MoveMarquee, SizeMarquee, Create, Move, Handle, Cut }
 pub type DocRef = Rc<RefCell<Doc>>;
 struct Editing { a: Ann, new: bool, e: Edit }
 pub struct Canvas {
@@ -60,6 +60,10 @@ impl Canvas {
             let mx = q.x + q.w / 2.; self.label(p, &format!("{:.0} × {:.0} px", m.w, m.h), mx, (q.bottom() + 10. * k).min(vh - 46. * k), true);
             if self.drag == Drag::None { self.label(p, "Kırpmak için Enter", mx, (q.bottom() + 34. * k).min(vh - 22. * k), false); let c = *self.contrast.get_or_insert_with(|| pixels::contrast(&d.raster, m.ir())); self.label(p, &format!("Karşıtlık {c:.1}").replace('.', ","), mx, (q.y - 30. * k).max(4. * k), true); }
         }
+        if let Some((x, a, b)) = (self.drag == Drag::Cut).then(|| self.band(&d)).flatten() {
+            let c = d.canvas(); let q = self.scr_rect(if x { r(a, c.y, b - a, c.h) } else { r(c.x, a, c.w, b - a) }); p.rect(q, argb(170, 24, 24, 24)); let (u, v) = if x { (pt(q.x, q.bottom()), pt(q.right(), q.y)) } else { (pt(q.right(), q.y), pt(q.x, q.bottom())) }; for (col, w) in [(INK, 4. * k), (LIME, 2. * k)] { p.line(q.tl(), u, col, w, Pen::Flat); p.line(v, q.br(), col, w, Pen::Flat); }
+            self.label(p, &format!("−{:.0} px", b - a), q.x + q.w / 2., (q.y + q.h / 2. - 11. * k).clamp(4. * k, (vh - 30. * k).max(4. * k)), true);
+        }
         if self.drag == Drag::ZoomRect { let q = R::pts(self.to_scr(self.down), self.to_scr(self.last)); p.rect(q, LIME.alpha(60)); p.s_rect(q, INK, 1.5 * k); }
         if let Some(a) = self.selected.and_then(|s| d.get(s)).filter(|_| self.drag != Drag::Create && self.edit.is_none()) {
             let hs = render::handles(a); if hs.is_empty() || a.kind == Kind::Text { let b = if a.kind == Kind::Text { render::text_box(a) } else { render::bounds(a) }; let q = self.scr_rect(b).inflate(4. * k, 4. * k); p.s_rr(q, 4. * k, INK, 3. * k); p.s_rr(q, 4. * k, LIME, 1.5 * k); }
@@ -71,6 +75,8 @@ impl Canvas {
         }
         p.pop();
     }
+    /// Sürüklenen kesme şeridi: (dikey mi, baş, son). Yönü sürüklemenin uzun kenarı belirler.
+    fn band(&self, d: &Doc) -> Option<(bool, f64, f64)> { let (o, p, c) = (self.down, self.last, d.canvas()); let x = (p.x - o.x).abs() > (p.y - o.y).abs(); let (a, b, lo, hi) = if x { (o.x, p.x, c.x, c.right()) } else { (o.y, p.y, c.y, c.bottom()) }; let (a, b) = (a.min(b).max(lo).round(), a.max(b).min(hi).round()); (b - a >= 1. && (b - a) * self.zoom > 3.).then_some((x, a, b)) }
     fn label(&self, p: &P, t: &str, cx: f64, y: f64, bg: bool) { let k = self.k; let f = text(t, Font::Ui, 12. * k, 400); let w = f.w + 14. * k; let lo = w / 2. + 4.; let cx = cx.clamp(lo, (self.vw - w / 2. - 4.).max(lo)); p.rr(r(cx - w / 2., y, w, f.h + 5. * k), 5. * k, if bg { TAG } else { TAG.alpha(150) }); p.text(&f, pt(cx - f.w / 2., y + 2.5 * k), WHITE); }
     fn measured(&self, d: &Doc, hz: bool) -> Option<Ann> {
         let (x, y) = (self.mouse.x.trunc() as i32, self.mouse.y.trunc() as i32); if x < 0 || y < 0 || x >= d.raster.w || y >= d.raster.h { return None; } let (a, b) = pixels::measure(&d.raster, x, y, hz, self.tol); let (a, b) = (a as f64, b as f64); let s = style(Kind::Ruler);
@@ -93,6 +99,7 @@ impl Canvas {
             if let Some((id, k)) = top(&d, p, t / 2.) { self.set_mq(None); if n == 2 && k == Kind::Text { self.selected = Some(id); let a = d.get(id).unwrap().clone(); self.begin_text(&mut d, a, false); return; } self.start_move(&mut d, id); return; }
             self.selected = None; self.set_mq(None); self.drag = Drag::Marquee; return;
         }
+        if self.tool == Kind::Cut { self.drag = Drag::Cut; return; }
         if self.tool == Kind::Text { if let Some((id, Kind::Text)) = top(&d, p, t / 2.) { let a = d.get(id).unwrap().clone(); self.begin_text(&mut d, a, false); return; } }
         let st = style(self.tool); let mut a = Ann::new(self.tool); a.color = color_of(&st); a.size = st.size; a.style = st.style; if self.tool == Kind::Text { a.p.push(pt(p.x, p.y - render::font_px(&a) * 0.7)); self.begin_text(&mut d, a, true); return; }
         d.checkpoint(None); a.p.push(p); match self.tool { Kind::Counter => a.number = next_number(&d), Kind::Pen | Kind::Highlight => {} _ => a.p.push(p) } self.made = Some(a.id); self.selected = Some(a.id); d.items.push(a); self.drag = Drag::Create;
@@ -105,7 +112,7 @@ impl Canvas {
         let Some(dr) = self.d() else { return false }; let p = self.to_img(s); self.mouse = p; let sh = shift(); let v = p - self.last;
         if let Some(e) = &mut self.edit { if self.text_drag { let l = text16(&e.e.t, render::face(&e.a).0, render::font_px(&e.a), render::face(&e.a).1, None); let at = e.a.p[0] + render::text_pad(&e.a); e.e.mouse(&l, p - at, false, 1); return true; } }
         match self.drag {
-            Drag::Pan => { self.off = (self.off0 + (s - self.down)).round(); if (s - self.down).len() > 3. * self.k { self.moved = true; } self.fitted = false; } Drag::ZoomRect => self.last = p,
+            Drag::Pan => { self.off = (self.off0 + (s - self.down)).round(); if (s - self.down).len() > 3. * self.k { self.moved = true; } self.fitted = false; } Drag::ZoomRect | Drag::Cut => self.last = p,
             Drag::Marquee => { if self.space { self.down += v; } self.last = p; let q = if sh { sq(self.down, p) } else { p }; self.set_mq(Some(rnd(self.down, q))); }
             Drag::MoveMarquee => { let v = (p - self.down).round(); self.set_mq(Some(self.mq0.offset(v.x, v.y))); self.moved = true; }
             Drag::SizeMarquee => { if (p - self.down).len() * self.zoom > 3. { self.moved = true; } if self.moved { let m = self.mq0; let (mut x0, mut y0, mut x1, mut y1) = (m.x, m.y, m.right(), m.bottom()); render::edges(self.handle, p, &mut x0, &mut y0, &mut x1, &mut y1); self.set_mq(Some(rnd(pt(x0, y0), pt(x1, y1)))); } }
@@ -131,6 +138,7 @@ impl Canvas {
         self.text_drag = false; let Some(dr) = self.d() else { return }; let dg = std::mem::replace(&mut self.drag, Drag::None); let mut d = dr.borrow_mut();
         match dg {
             Drag::Pan => self.cur = IDC_ARROW, Drag::ZoomRect => { let q = R::pts(self.down, self.last); if q.w * self.zoom > 8. && q.h * self.zoom > 8. { self.zoom_rect(q) } else { let c = self.to_scr(self.down); self.zoom_at(4., Some(c)) } }
+            Drag::Cut => if let Some((x, a, b)) = self.band(&d) { let s = style(Kind::Cut); if d.cut(x, a, b, (s.style == 1).then(|| (color_of(&s), 2.))) { drop(d); self.measure = None; if self.fitted { self.fit(); } } },
             Drag::Marquee => if let Some(m) = self.marquee { if m.w < 2. || m.h < 2. { self.set_mq(None) } else if alt() { self.set_mq(Some(pixels::auto_adjust(&d.raster, m.ir()).rf())) } },
             Drag::SizeMarquee if !self.moved => { // kenara tıklama: yalnızca o kenarı içeriğe oturt
                 let s = self.mq0; let f = pixels::auto_adjust(&d.raster, s.ir()).rf(); let (mut x0, mut y0, mut x1, mut y1) = (s.x, s.y, s.right(), s.bottom()); let h = self.handle; if matches!(h, 0 | 6 | 7) { x0 = f.x } if matches!(h, 2..=4) { x1 = f.right() } if matches!(h, 0..=2) { y0 = f.y } if matches!(h, 4..=6) { y1 = f.bottom() } if x1 > x0 && y1 > y0 { self.set_mq(Some(r(x0, y0, x1 - x0, y1 - y0))); }

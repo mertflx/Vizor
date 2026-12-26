@@ -4,7 +4,7 @@
 
 <h1 align="center">Vizör</h1>
 <p align="center">A screenshot tool for Windows: select, mark up, measure, hide private details, read text.<br>
-One 2.7 MB file, written in Rust. Nothing else to install.</p>
+One 3.1 MB file, written in Rust. Nothing else to install.</p>
 
 <p align="center"><a href="https://github.com/mertflx/Vizor/releases/latest"><b>Download for Windows</b></a></p>
 
@@ -16,7 +16,8 @@ One 2.7 MB file, written in Rust. Nothing else to install.</p>
 |---|---|
 | **Capture** | An area, a window, the monitor under the cursor, the last area again, or a long page while it scrolls |
 | **Mark up** | Arrows, text, boxes, ellipses, lines, freehand, highlighter, numbered steps, spotlight, magnifier |
-| **Hide** | Pixelate, blur or erase; there is a mode that hides only the text |
+| **Hide** | Pixelate, blur or erase; it can find e-mails, phone and card numbers and passwords by itself |
+| **Shorten** | Take out an empty strip and join the two sides |
 | **Read** | Text recognition (OCR) and QR codes, straight to the clipboard |
 | **Measure** | Distances in pixels, the colour under the cursor, snapping to content |
 | **Search** | Sends the area you select to Google Lens or Bing |
@@ -60,11 +61,11 @@ To add a second shortcut to a command, press **+** on its row in Settings.
 
 <details><summary>While selecting and in the editor</summary>
 
-**Selecting:** `L` loupe · hold `Z` for 8× zoom · hold `Ctrl` for a slow cursor · arrows or `WASD` move 1 px · `Shift` square · `Space` moves the selection · `Enter` whole monitor · `Esc` cancel
+**Selecting:** drag an area · click a window · `L` loupe · hold `Z` for 8× zoom · hold `Ctrl` for a slow cursor · arrows or `WASD` move 1 px · `Shift` square · `Space` moves the selection · `Enter` whole monitor · `Esc` cancel
 
-**Tools:** `V` select · `A` arrow · `T` text · `U` ruler · `R` rectangle · `G` background · `F` freehand · `M` magnifier · `B` blur · `H` highlighter · `S` spotlight · `C` counter · `O` ellipse · `L` line
+**Tools:** `V` select · `A` arrow · `T` text · `U` ruler · `R` rectangle · `G` background · `F` freehand · `M` magnifier · `B` blur · `H` highlighter · `S` spotlight · `C` counter · `O` ellipse · `L` line · `K` cut out
 
-**Output:** `Ctrl+Shift+C` copy · `Ctrl+S` save · `Ctrl+Shift+S` save as · `Ctrl+P` pin · `Ctrl+O` read text · `Ctrl+F` visual search
+**Output:** `Ctrl+Shift+C` copy · `Ctrl+S` save · `Ctrl+Shift+S` save as · `Ctrl+P` pin · `Ctrl+O` read text · `Ctrl+F` visual search · `Ctrl+Shift+B` find personal data · `Ctrl+H` history
 
 **Colour:** `Tab` copies the colour under the cursor
 
@@ -83,8 +84,9 @@ Only a small watcher for the shortcuts and the tray icon stays in memory. Captur
 ## Privacy
 
 - Text recognition runs on your computer, with the engine built into Windows.
-- Visual search uploads the area you select to Google or Bing, and only when you use it. Vizör sends nothing else.
+- Visual search uploads the area you select to Google or Bing, and only when you use it. Ask AI uploads the picture to the service you choose. Vizör sends nothing else.
 - The last 12 captures are kept in a local folder so you can go back to them. They are deleted when Vizör quits and when it starts.
+- Permanent history is off by default. If you turn it on, captures stay on your computer only, for the time you choose, as they were before anything was hidden.
 
 ## Install
 

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::{cell::{Cell, RefCell}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Serialize, Deserialize)]
-pub enum Kind { Select, Arrow, Text, Ruler, Rect, Backdrop, Pen, Magnifier, Blur, Highlight, Spotlight, Counter, Oval, Line, Image }
+pub enum Kind { Select, Arrow, Text, Ruler, Rect, Backdrop, Pen, Magnifier, Blur, Highlight, Spotlight, Counter, Oval, Line, Image, Cut }
 impl Kind { pub fn name(self) -> String { format!("{self:?}") } }
 
 thread_local! { static RNG: Cell<u64> = Cell::new(SystemTime::now().duration_since(UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1); }
@@ -73,10 +73,29 @@ impl Doc {
             if a.is_box() { let b = a.rect(); let b = R::pts(t(b.tl()), t(b.br())); a.p = vec![b.tl(), b.br()]; if let Some(i) = &a.image { a.image = Some(turn(i, cw)); } } else { for p in &mut a.p { *p = t(*p); } }
         }
     }
+    /// `a`..`b` arasındaki şeridi atıp iki yanı birleştirir. `x`: dikey şerit (genişlik kısalır). Geriye bir şey kalmayacaksa dokunmaz.
+    pub fn cut(&mut self, x: bool, a: f64, b: f64, mark: Option<(Col, f64)>) -> bool {
+        let n = b - a; if n < 1. { return false; } let n0 = if a < 0. { b.min(0.) - a } else { 0. }; // görüntü hep 0'dan başlar
+        let f = |v: f64| if v <= a { v } else if v < b { a } else { v - n } + n0; let g = |p: Pt| if x { pt(f(p.x), p.y) } else { pt(p.x, f(p.y)) }; let ax = |p: Pt| if x { p.x } else { p.y }; let inside = |p: Pt| ax(p) > a && ax(p) < b;
+        let crop = R::pts(g(self.crop.tl()), g(self.crop.br())); if crop.w < 1. || crop.h < 1. { return false; } let Some(raster) = cut_px(&self.raster, x, a as i32, b as i32) else { return false };
+        self.checkpoint(None); self.raster = raster; self.crop = crop;
+        self.items.retain_mut(|i| {
+            if i.p.iter().all(|p| inside(*p)) || matches!(i.kind, Kind::Text | Kind::Counter) && inside(i.p[0]) { return false; }
+            if let Some(m) = &i.image { let q = i.rect(); let (o, k) = if x { (q.x, m.w as f64 / q.w) } else { (q.y, m.h as f64 / q.h) }; let z = |v: f64| ((v - o) * k).round().clamp(-1e9, 1e9) as i32; match cut_px(m, x, z(a), z(b)) { Some(m) => i.image = Some(m), None => return false } }
+            for p in &mut i.p { *p = g(*p); } !i.is_box() || { let q = i.rect(); q.w >= 1. && q.h >= 1. }
+        });
+        if let Some((c, z)) = mark { let q = self.crop; let j = a + n0; let mut l = Ann::new(Kind::Line); l.style = 1; l.color = c; l.size = z; l.p = if x { vec![pt(j, q.y), pt(j, q.bottom())] } else { vec![pt(q.x, j), pt(q.right(), j)] }; self.items.push(l); } true
+    }
     pub fn resize(&mut self, f: f64) {
         self.checkpoint(None); let q = |v: f64| (v * f).round_ties_even(); let (w, h) = (q(self.raster.w as f64).max(1.) as i32, q(self.raster.h as f64).max(1.) as i32); self.raster = crate::output::resample(&self.raster, w, h);
         self.crop = r(q(self.crop.x), q(self.crop.y), q(self.crop.w).max(1.), q(self.crop.h).max(1.)); for a in &mut self.items { for p in &mut a.p { *p = *p * f; } a.size *= f; }
     }
+}
+/// Şeridi çıkarılmış görüntü; şerit dışarıdaysa aynısı, hiç piksel kalmıyorsa None.
+fn cut_px(s: &Img, x: bool, a: i32, b: i32) -> Option<Img> {
+    let len = if x { s.w } else { s.h }; let (a, b) = (a.clamp(0, len), b.clamp(0, len)); if b <= a { return Some(s.clone()); } let left = len - (b - a); if left < 1 { return None; }
+    let row = s.w as usize * 4; let (a, b) = (a as usize, b as usize); let (w, h) = if x { (left, s.h) } else { (s.w, left) }; let mut o = Vec::with_capacity(w as usize * h as usize * 4);
+    if x { for r in s.px.chunks_exact(row) { o.extend_from_slice(&r[..a * 4]); o.extend_from_slice(&r[b * 4..]); } } else { o.extend_from_slice(&s.px[..a * row]); o.extend_from_slice(&s.px[b * row..]); } Some(Raster::new(w, h, o))
 }
 fn turn(s: &Raster, cw: bool) -> Img {
     let (w, h) = (s.w as usize, s.h as usize); let mut o = vec![0u8; s.px.len()]; // yeni boyut h×w

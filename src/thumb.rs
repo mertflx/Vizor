@@ -5,7 +5,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 const M: f64 = 16.; const W: f64 = 250.; const SECS: u32 = 8000;
 const CLOSE: u32 = 1; const PREVIEW: u32 = 2;
-const ROW: [(&str, &str); 6] = [("edit", "Düzenle"), ("copy", "Kopyala"), ("save", "Kaydet"), ("ocr", "Metni tanı"), ("search", "Görsel ara"), ("pin", "Sabitle")];
+const ROW: [(&str, &str); 7] = [("edit", "Düzenle"), ("copy", "Kopyala"), ("save", "Kaydet"), ("ocr", "Metni tanı"), ("search", "Görsel ara"), ("ai", "Yapay zekaya sor"), ("pin", "Sabitle")];
 
 struct Thumb {
     ui: Ui, img: Img, pic: (f64, f64), // resmin DIP boyutu
@@ -40,7 +40,8 @@ impl Thumb {
             12 => defer(move || { app::save_image(&i, false, Default::default()); }),
             13 => defer(move || app::run_ocr(i)),
             14 => defer(move || app::run_search(i)),
-            15 => defer(move || { let (x, y) = cursor(); let (w, h) = (i.w, i.h); app::pin(i, x - w / 2, y - h / 2) }),
+            15 => defer(move || app::run_ai(i, None)),
+            16 => defer(move || { let (x, y) = cursor(); let (w, h) = (i.w, i.h); app::pin(i, x - w / 2, y - h / 2) }),
             _ => {}
         }
     }
@@ -68,7 +69,7 @@ impl Win for Thumb {
         let w = (self.pic.0 * k).round().max(1.); let h = (w * self.img.h as f64 / self.img.w as f64).round().max(1.);
         let q = r(((b.x + b.w / 2.) * k - w / 2.).round(), ((b.y + b.h / 2.) * k - h / 2.).round(), w, h);
         p.set(1., 0., 0.); p.clip_geo(&g_rr(q, 6. * k), 1.); p.img(&self.img, q, 1., None); p.pop(); p.set(k, 0., 0.);
-        for (i, (ic, tip)) in ROW.iter().enumerate() { self.ui.icon(p, 10 + i as u32, r(x + 13. + 34. * i as f64, b.bottom() + 6., 34., 34.), crate::icons::icon(ic), false, true, tip); }
+        for (i, (ic, tip)) in ROW.iter().enumerate() { self.ui.icon(p, 10 + i as u32, r(x + 3. + 32. * i as f64, b.bottom() + 6., 32., 34.), crate::icons::icon(ic), false, true, tip); }
     }
     fn ev(&mut self, c: &Rc<Core>, e: &Ev) -> bool {
         let k = c.k.get(); let (hover, drag) = self.st.get();

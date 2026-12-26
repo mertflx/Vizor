@@ -24,6 +24,11 @@ impl Sess {
         let s = self.start?; let (mut x, mut y) = self.c(); if shift() { let d = (x - s.0).abs().max((y - s.1).abs()); x = s.0 + if x < s.0 { -d } else { d }; y = s.1 + if y < s.1 { -d } else { d }; }
         let (x0, y0, x1, y1) = (s.0.min(x).max(h.x0), s.1.min(y).max(h.y0), s.0.max(x).min(h.x0 + h.img.w - 1), s.1.max(y).min(h.y0 + h.img.h - 1)); Some(ir(x0, y0, x1 - x0 + 1, y1 - y0 + 1))
     }
+    /// Alan modunda, sürükleme başlamadan imlecin altındaki pencere: tek tık onu yakalar.
+    pub fn hover(&self) -> Option<IR> {
+        if self.mode != Mode::Area || self.start.is_some() || self.zoom { return None; } let h = &self.shot; let all = ir(h.x0, h.y0, h.img.w, h.img.h).rf();
+        h.wins.iter().find(|w| w.has(self.lx, self.ly)).and_then(|w| w.rf().intersect(all)).filter(|q| q.w >= 3. && q.h >= 3.).map(|q| q.ir())
+    }
     /// İmleç yalnızca gerçek bir monitörün içinde kalabilir (monitörler L şeklinde dizilmiş olabilir).
     fn clamp(&mut self) {
         if self.mon().is_some() { return; } let d = |p: &(f64, f64)| (p.0 - self.lx).powi(2) + (p.1 - self.ly).powi(2);
@@ -34,8 +39,8 @@ impl Sess {
     }
     fn after(&mut self) { if let (true, Some(s)) = (self.space, self.start) { self.start = Some((s.0 + self.lx.floor() as i32 - self.last.0.floor() as i32, s.1 + self.ly.floor() as i32 - self.last.1.floor() as i32)); } self.last = (self.lx, self.ly); self.refresh(); }
     fn relative(&mut self, zoom: bool, slow: bool) { let want = zoom || slow; if want && !self.relative { self.anchor = cursor(); self.relative = true; } self.zoom = zoom; if !want && self.relative { self.relative = false; let c = self.c(); set_cursor(c.0, c.1); } self.refresh(); }
-    fn down(&mut self) { if self.mode == Mode::Window { let s = self.selection(); self.finish(s); return; } self.start = Some(self.c()); self.last = (self.lx, self.ly); self.refresh(); }
-    fn up(&mut self) { if self.start.is_none() { return; } match self.selection() { Some(q) if q.w >= 3 && q.h >= 3 => self.finish(Some(q)), _ => { self.start = None; self.refresh(); } } }
+    pub fn down(&mut self) { if self.mode == Mode::Window { let s = self.selection(); self.finish(s); return; } self.start = Some(self.c()); self.last = (self.lx, self.ly); self.refresh(); }
+    pub fn up(&mut self) { if self.start.is_none() { return; } match self.selection() { Some(q) if q.w >= 3 && q.h >= 3 => self.finish(Some(q)), q => { self.start = None; match self.hover().filter(|_| q.is_some_and(|q| q.w < 3 && q.h < 3)) { Some(w) => self.finish(Some(w)), None => self.refresh() } } } }
     fn key(&mut self, vk: u16, down: bool, rep: bool) {
         match vk { 0x5A => return self.relative(down, ctrl()), 0x11 => return self.relative(self.zoom, down), 0x20 => { self.space = down; self.last = (self.lx, self.ly); return; } 0x10 => return self.refresh(), _ => {} } if !down { return; }
         match vk {
@@ -49,11 +54,11 @@ impl Sess {
 }
 
 /// Bir monitörün penceresi. `back` ekrandaki görüntünün aynısıdır.
-pub struct Ov { s: S, pub m: Mon, back: Option<Surface>, sel: Option<IR>, zoomed: bool, marks: Vec<IR>, first: bool }
+pub struct Ov { s: S, pub m: Mon, back: Option<Surface>, sel: Option<IR>, zoomed: bool, marks: Vec<IR>, first: bool, /** İmleç son karede bu monitörde miydi? */ here: bool }
 /// Pencereleri açar; sonuç `Sess::result` içine düşer.
 pub fn start(shot: Rc<Shot>, mode: Mode, hint: &str) -> S {
     let (x, y) = cursor(); let s = Rc::new(RefCell::new(Sess { mode, hint: hint.into(), lx: x as f64, ly: y as f64, start: None, lens: settings::with(|s| s.lens), zoom: false, anchor: (x, y), relative: false, space: false, last: (x as f64, y as f64), result: None, wins: vec![], ignore: false, shot: shot.clone() }));
-    let wins: Vec<_> = shot.mons.iter().map(|m| { let w = Wnd::new(Ov { s: s.clone(), m: *m, back: None, sel: None, zoomed: false, marks: vec![], first: true }, Opt { title: "Vizör seçim", style: WS_POPUP, ex: WS_EX_TOPMOST | WS_EX_TOOLWINDOW, ..Default::default() }, m.b); no_round(w.c.hwnd); w.c.cur.set(windows::core::PCWSTR::null()); w }).collect();
+    let wins: Vec<_> = shot.mons.iter().map(|m| { let w = Wnd::new(Ov { s: s.clone(), m: *m, back: None, sel: None, zoomed: false, marks: vec![], first: true, here: false }, Opt { title: "Vizör seçim", style: WS_POPUP, ex: WS_EX_TOPMOST | WS_EX_TOOLWINDOW, ..Default::default() }, m.b); no_round(w.c.hwnd); w.c.cur.set(windows::core::PCWSTR::null()); w }).collect();
     s.borrow_mut().wins = wins.clone(); for w in &wins { cloak(w.c.hwnd, true); w.c.place(w.b.borrow().m.b, false); w.c.show(false); w.draw_now(); } for w in &wins { cloak(w.c.hwnd, false); } // ilk kare hazır olmadan görünmez: siyah parlama olmaz
     if let Some(w) = wins.iter().find(|w| w.b.borrow().m.b.has(x as f64, y as f64)).or(wins.first()) { w.c.activate(); } s
 }
@@ -76,8 +81,15 @@ impl Ov {
             let (a, b) = if y >= z.y && y < z.bottom() { ((z.x - q.x).clamp(0, q.w), (z.right() - q.x).clamp(0, q.w)) } else { (0, 0) }; let (a, b) = (a as usize * 4, b.max(a) as usize * 4); let dim = |d: &mut [u8], s: &[u8]| for (o, i) in d.chunks_exact_mut(4).zip(s.chunks_exact(4)) { for c in 0..3 { o[c] = lut[i[c] as usize]; } o[3] = 255; }; dim(&mut d[..a], &sp[..a]); d[a..b].copy_from_slice(&sp[a..b]); dim(&mut d[b..], &sp[b..]);
         });
     }
+    /// İmleç bu monitörde değil ve seçimin buradaki görünümü de değişmediyse çizecek bir şey yoktur.
+    fn idle(&mut self) -> bool {
+        let s = self.s.borrow(); let m = self.m.b; let here = if s.zoom { m.has(s.anchor.0 as f64, s.anchor.1 as f64) } else { m.has(s.lx, s.ly) }; let was = std::mem::replace(&mut self.here, here); if self.first || here || was || self.zoomed { return false; }
+        let sel = s.selection().map(|q| IR { x: q.x - m.x, y: q.y - m.y, ..q }); let pad = (20. * self.m.k).ceil() as i32; let far = |q: &Option<IR>| q.is_none_or(|q| q.right() + pad <= 0 || q.bottom() + pad <= 0 || q.x - pad >= m.w || q.y - pad >= m.h);
+        if sel != self.sel && (sel.is_some() != self.sel.is_some() || !far(&sel) || !far(&self.sel)) { return false; } self.sel = sel; true
+    }
     /// Değişen bölümleri `back` üzerinde günceller, ekrana taşınacak parçaları döndürür.
     fn render(&mut self) -> Vec<IR> {
+        if self.idle() { return vec![]; }
         let full = ir(0, 0, self.m.b.w, self.m.b.h); let first = std::mem::take(&mut self.first); if self.back.is_none() { self.back = Some(Surface::new(full.w, full.h, true)); }
         let s = self.s.clone(); let s = s.borrow(); let zoom = s.zoom && self.m.b.has(s.anchor.0 as f64, s.anchor.1 as f64); let sel = s.selection().map(|q| IR { x: q.x - self.m.b.x, y: q.y - self.m.b.y, ..q }); let mut dirty = std::mem::take(&mut self.marks);
         if zoom {
@@ -98,6 +110,9 @@ impl Ov {
             }
         }
         if !(zoom || !s.zoom && self.m.b.has(s.lx, s.ly)) { return; } let c = if zoom { pt(ax, ay) } else { map(cx as f64, cy as f64) }; let c = pt(c.x.floor() + 0.5, c.y.floor() + 0.5);
+        let hover = s.hover(); if let Some(q) = hover.and_then(|q| q.rf().offset(-ox, -oy).intersect(r(0., 0., w, h))) { // çerçeve pencerenin içinde kalır: tam ekran pencerede de görünür
+            let t = (1.5 * ui).round_ties_even().max(1.); let b = q.inflate(-t, -t); if b.w > 4. * t && b.h > 4. * t { p.s_rect(b, INK, 2. * t + 2.); p.s_rect(b, LIME, 2. * t); let e = t + 1.; for z in [r(q.x, q.y, q.w, t + e), r(q.x, q.bottom() - t - e, q.w, t + e), r(q.x, q.y, t + e, q.h), r(q.right() - t - e, q.y, t + e, q.h)] { mark(z); } }
+        }
         if s.mode == Mode::Area {
             if s.start.is_none() { for (col, pen) in [(argb(120, 0, 0, 0), Pen::Flat), (argb(200, 255, 255, 255), Pen::Dot)] { p.line(pt(0., c.y), pt(w, c.y), col, 1., pen); p.line(pt(c.x, 0.), pt(c.x, h), col, 1., pen); } mark(r(0., c.y, w, 0.)); mark(r(c.x, 0., 0., h)); }
             let a = 9. * ui; for (col, t, d) in [(WHITE, 3., a + 1.), (BLACK, 1., a)] { p.line(pt(c.x - d, c.y), pt(c.x + d, c.y), col, t, Pen::Flat); p.line(pt(c.x, c.y - d), pt(c.x, c.y + d), col, t, Pen::Flat); } mark(r(c.x - a - 1., c.y - a - 1., 2. * a + 2., 2. * a + 2.));
@@ -108,7 +123,7 @@ impl Ov {
             let m = r(o.x - (cx as f64 - ox + 0.5) * z, o.y - (cy as f64 - oy + 0.5) * z, w * z, h * z); p.clip_geo(&g_el(o, q, q), 1.); p.rect(bx, BLACK); if let Some(v) = bx.intersect(m) { p.img(img, r(o.x - px * z, o.y - py * z, img.w as f64 * z, img.h as f64 * z), 1., Some(v)); }
             let e = r(o.x - z / 2., o.y - z / 2., z, z); p.s_rect(e, INK, 4.); p.s_rect(e, LIME, 2.); p.pop(); p.s_el(o, q, q, LIME, 3. * ui); p.s_el(o, q + 2. * ui, q + 2. * ui, BLACK, 1.); mark(bx.inflate(3. * ui, 3. * ui));
         }
-        let lime = sel.is_some(); let t = text(&sel.map_or_else(|| format!("{cx}, {cy}"), |q| format!("{} × {}", q.w, q.h)), Font::Plain, 12. * ui, 400); let (tw, th) = (t.w + 14. * ui, t.h + 6. * ui); let (mut x, mut y) = (c.x + 14. * ui, c.y + 14. * ui); if x + tw > w { x -= tw + 28. * ui; } if y + th > h { y -= th + 28. * ui; }
+        let lime = sel.is_some(); let t = text(&sel.or(hover).map_or_else(|| format!("{cx}, {cy}"), |q| format!("{} × {}", q.w, q.h)), Font::Plain, 12. * ui, 400); let (tw, th) = (t.w + 14. * ui, t.h + 6. * ui); let (mut x, mut y) = (c.x + 14. * ui, c.y + 14. * ui); if x + tw > w { x -= tw + 28. * ui; } if y + th > h { y -= th + 28. * ui; }
         p.rr(r(x, y, tw, th), 5. * ui, if lime { LIME } else { TAG }); p.text(&t, pt(x + 7. * ui, y + 3. * ui), if lime { INK } else { WHITE }); mark(r(x, y, tw, th));
         if s.start.is_none() { let t = text(&s.hint, Font::Plain, 13. * ui, 400); let (tw, th) = (t.w + 32. * ui, t.h + 16. * ui); let q = r((w - tw) / 2., if s.ly - oy < 120. * ui { h - th - 70. * ui } else { 24. * ui }, tw, th); p.rr(q, th / 2., TAG); p.text(&t, pt(q.x + 16. * ui, q.y + 8. * ui), WHITE); mark(q); }
     }
@@ -118,7 +133,9 @@ impl Win for Ov {
     fn paint(&mut self, _: &Rc<Core>, _: &P) {}
     fn paint_raw(&mut self, c: &Core, dc: HDC) -> bool {
         let d = self.render(); let Some(b) = &self.back else { return true }; let _ = unsafe { BitBlt(dc, 0, 0, b.w, b.h, Some(b.dc), 0, 0, SRCCOPY) }; // dc yalnız geçersiz bölgeye yazar; değişenler doğrudan pencereye
-        unsafe { let w = GetDC(Some(c.hwnd)); for q in d { let _ = BitBlt(w, q.x, q.y, q.w, q.h, Some(b.dc), q.x, q.y, SRCCOPY); } ReleaseDC(Some(c.hwnd), w); } true
+        unsafe { let w = GetDC(Some(c.hwnd)); for q in d { let _ = BitBlt(w, q.x, q.y, q.w, q.h, Some(b.dc), q.x, q.y, SRCCOPY); } ReleaseDC(Some(c.hwnd), w); }
+        // Windows boyama iletisini hep en üstteki pencereye verir; fare durmadan oynarken öbür monitörün sırası gelmez ve imleç orada takılır. Bu yüzden her karede bekleyen öbür pencereler de boyanır.
+        let wins = self.s.borrow().wins.clone(); for w in wins.iter().filter(|w| w.c.hwnd != c.hwnd) { unsafe { let _ = UpdateWindow(w.c.hwnd); } } true
     }
     fn ev(&mut self, c: &Rc<Core>, e: &Ev) -> bool {
         let s = self.s.clone(); let mut s = s.borrow_mut();

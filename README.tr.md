@@ -4,7 +4,7 @@
 
 <h1 align="center">Vizör</h1>
 <p align="center">Windows için ekran görüntüsü aracı: seç, işaretle, ölç, özel bilgileri gizle, metni oku.<br>
-Rust ile yazılmış 2,7 MB'lık tek dosya. Başka bir şey kurmak gerekmez.</p>
+Rust ile yazılmış 3,1 MB'lık tek dosya. Başka bir şey kurmak gerekmez.</p>
 
 <p align="center"><a href="https://github.com/mertflx/Vizor/releases/latest"><b>Windows için indir</b></a></p>
 
@@ -14,7 +14,8 @@ Rust ile yazılmış 2,7 MB'lık tek dosya. Başka bir şey kurmak gerekmez.</p>
 |---|---|
 | **Yakala** | Alan, pencere, imlecin olduğu monitör, son alanı yeniden veya kayan uzun bir sayfa |
 | **İşaretle** | Ok, metin, kutu, elips, çizgi, serbest çizim, vurgulayıcı, numaralı adımlar, sahne ışığı, büyüteç |
-| **Gizle** | Pikselle, bulanıklaştır veya sil; yalnız yazıları gizleyen bir kip de var |
+| **Gizle** | Pikselle, bulanıklaştır veya sil; e-posta, telefon, kart ve parolaları kendisi bulabilir |
+| **Kısalt** | Aradaki boş şeridi çıkarır, iki yanı birleştirir |
 | **Oku** | Metin tanıma (OCR) ve QR kod, doğrudan panoya |
 | **Ölç** | Piksel olarak uzaklık, imlecin altındaki renk, içeriğe oturma |
 | **Ara** | Seçtiğin alanı Google Lens'te veya Bing'de arar |
@@ -58,11 +59,11 @@ Bir işe ikinci kısayol eklemek için Ayarlar'da satırındaki **+** düğmesin
 
 <details><summary>Seçerken ve düzenleyicide</summary>
 
-**Seçerken:** `L` büyüteç · `Z` basılı 8× yakınlaşma · `Ctrl` basılı yavaş imleç · oklar veya `WASD` 1 px · `Shift` kare · `Boşluk` seçimi taşır · `Enter` tüm monitör · `Esc` vazgeç
+**Seçerken:** sürükle alan · tıkla pencere · `L` büyüteç · `Z` basılı 8× yakınlaşma · `Ctrl` basılı yavaş imleç · oklar veya `WASD` 1 px · `Shift` kare · `Boşluk` seçimi taşır · `Enter` tüm monitör · `Esc` vazgeç
 
-**Araçlar:** `V` seç · `A` ok · `T` metin · `U` cetvel · `R` dikdörtgen · `G` arka plan · `F` serbest çizim · `M` büyüteç · `B` bulanıklaştır · `H` vurgulayıcı · `S` sahne ışığı · `C` sayaç · `O` elips · `L` çizgi
+**Araçlar:** `V` seç · `A` ok · `T` metin · `U` cetvel · `R` dikdörtgen · `G` arka plan · `F` serbest çizim · `M` büyüteç · `B` bulanıklaştır · `H` vurgulayıcı · `S` sahne ışığı · `C` sayaç · `O` elips · `L` çizgi · `K` aradan kes
 
-**Çıktı:** `Ctrl+Shift+C` kopyala · `Ctrl+S` kaydet · `Ctrl+Shift+S` farklı kaydet · `Ctrl+P` sabitle · `Ctrl+O` metni oku · `Ctrl+F` görsel ara
+**Çıktı:** `Ctrl+Shift+C` kopyala · `Ctrl+S` kaydet · `Ctrl+Shift+S` farklı kaydet · `Ctrl+P` sabitle · `Ctrl+O` metni oku · `Ctrl+F` görsel ara · `Ctrl+Shift+B` kişisel bilgileri bul · `Ctrl+H` geçmiş
 
 **Renk:** `Tab` imlecin altındaki rengi kopyalar
 
@@ -81,8 +82,9 @@ Bellekte yalnız kısayolları ve saatin yanındaki simgeyi bekleyen küçük bi
 ## Gizlilik
 
 - Metin tanıma, Windows'un kendi motoruyla bilgisayarında çalışır.
-- Görsel arama seçtiğin alanı Google'a veya Bing'e yükler; yalnız sen kullanınca. Vizör başka hiçbir şey göndermez.
+- Görsel arama seçtiğin alanı Google'a veya Bing'e yükler; yalnız sen kullanınca. Yapay zekaya sor, görüntüyü seçtiğin hizmete yükler. Vizör başka hiçbir şey göndermez.
 - Geri dönebilmen için son 12 görüntü bilgisayarındaki bir klasörde tutulur. Vizör kapanınca ve açılınca silinir.
+- Kalıcı geçmiş kapalı gelir. Açarsan görüntüler yalnız bilgisayarında, seçtiğin süre kadar ve sansürlenmeden önceki haliyle saklanır.
 
 ## Kurulum
 

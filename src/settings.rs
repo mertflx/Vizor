@@ -45,6 +45,7 @@ pub struct Settings {
     pub ocr_language: String, // boş = otomatik
     pub ocr_join_lines: bool,
     pub search_engine: String, // google | bing
+    pub ai_service: String,    // kimlik, bkz. ai::SERVICES
     pub color_format: String,  // hex | hexplain | rgb | hsl | oklch
     // Kaydırmalı yakalama
     pub max_scroll_height: i32,
@@ -55,6 +56,9 @@ pub struct Settings {
     pub hotkeys2: BTreeMap<String, String>,
     pub tools: BTreeMap<String, ToolStyle>,
     pub custom_colors: Vec<String>,
+    // Kalıcı geçmiş (bkz. library)
+    pub keep_history: bool,
+    pub history_days: i32, // 0 = süresiz
 }
 
 impl Default for Settings {
@@ -63,8 +67,9 @@ impl Default for Settings {
             after_area: "editor".into(), esc_action: "close".into(), auto_copy: false, auto_save: false,
             hide_after_export: true, show_toasts: true, theme: "system".into(), lens: false, expand_canvas: true,
             folder: pictures("Vizor"), format: "png".into(), template: "Ekran %Y-%m-%d %H.%M.%S".into(),
-            ocr_language: String::new(), ocr_join_lines: false, search_engine: "google".into(), color_format: "hex".into(),
+            ocr_language: String::new(), ocr_join_lines: false, search_engine: "google".into(), ai_service: "chatgpt".into(), color_format: "hex".into(),
             max_scroll_height: 20000, hotkeys: BTreeMap::new(), hotkeys2: BTreeMap::new(), tools: BTreeMap::new(), custom_colors: Vec::new(),
+            keep_history: false, history_days: 30,
         }
     }
 }
@@ -84,12 +89,13 @@ impl Settings {
 }
 
 /// Kısayol atanabilen komutlar: (ad, Türkçe etiket, varsayılan).
-pub const COMMANDS: [(&str, &str, &str); 12] = [
+pub const COMMANDS: [(&str, &str, &str); 14] = [
     ("full", "Tam ekran", "Ctrl+Shift+1"),
     ("area", "Alan seç", "Ctrl+Shift+2"),
     ("ocr", "Metin / QR tanı", "Ctrl+Shift+3"),
     ("search", "Görsel arama", "Ctrl+Shift+4"),
     ("scroll", "Kaydırmalı yakalama", "Ctrl+Shift+5"),
+    ("ai", "Yapay zekaya sor", "Win+Shift+Y"),
     ("scrollmanual", "Elle kaydırmalı yakalama", ""),
     ("repeat", "Son alanı tekrarla", ""),
     ("activewindow", "Etkin pencere", ""),
@@ -97,6 +103,7 @@ pub const COMMANDS: [(&str, &str, &str); 12] = [
     ("delayed", "Gecikmeli yakalama (3 sn)", ""),
     ("clipboard", "Panodan yükle", ""),
     ("reopen", "Düzenleyiciyi aç", ""),
+    ("history", "Geçmişi aç", ""),
 ];
 
 fn known_folder(id: &GUID, env: &str) -> PathBuf {

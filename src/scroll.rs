@@ -14,7 +14,7 @@ fn bar(q: IR, auto: bool, stop: Rc<Cell<bool>>) -> Rc<Core> {
     let w = Wnd::new(Bar { ui: Ui::default(), auto, stop }, Opt { style: WS_POPUP, ex: WS_EX_TOPMOST, layered: true, noact: true, ..Default::default() }, ir(x, y, cx, cy)); w.c.place(ir(x, y, cx, cy), false); w.draw_now(); w.c.show(false); w.c.clone()
 }
 pub fn run(q: IR, auto: bool, stop: Rc<Cell<bool>>) -> Option<Img> {
-    let b = bar(q, auto, stop.clone()); let r = capture(q, auto, stop); b.close(); r
+    let b = bar(q, auto, stop.clone()); let r = capture(q, auto, stop); crate::hdr::release(); b.close(); r
 }
 fn capture(q: IR, auto: bool, stop: Rc<Cell<bool>>) -> Option<Img> {
     if !sleep(180) { return None; } let old = cursor(); if auto { set_cursor(q.x + q.w / 2, q.y + q.h / 2); } let mut st = Stitcher::new(grab(q)); let mut still = 0; let max = settings::with(|s| s.max_scroll_height); let done = || stop.get() || key_async(0x1B) || key_async(0x0D);
