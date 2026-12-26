@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><!-- Tanıtım görsellerindeki örnek sayfa. ?dil=tr|en&masa=1 (masa: 1920×1080 masaüstü) -->
+<style>
+*{box-sizing:border-box;margin:0}body{font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;color:#1d2320;background:#fff;overflow:hidden}
+.masa{width:1920px;height:1080px;background:radial-gradient(1200px 800px at 20% 10%,#5d7f8c,#2c4350 60%,#1c2c36);position:relative}
+.pencere{position:absolute;left:360px;top:110px;width:1200px;height:840px;background:#f4f5f1;border-radius:10px;box-shadow:0 30px 80px #0008;overflow:hidden}
+.ust{height:46px;background:#e6e8e2;display:flex;align-items:center;padding:0 18px;font-size:14px;color:#5b635d}.ust b{background:#fff;border-radius:7px;padding:6px 16px;font-weight:500;margin-right:14px}
+.pencere .kart{position:absolute;left:150px;top:150px}.pencere h1{position:absolute;left:150px;top:78px;font-size:30px}
+.kart{width:900px;height:580px;background:#fff;padding:34px 40px;position:relative}
+.kart h2{font-size:25px;font-weight:650}.kart .t{color:#6c756f;font-size:15px;margin-top:3px}
+.kpi{position:absolute;right:40px;top:34px;text-align:right}.kpi b{font-size:34px;font-weight:700;display:block}.kpi span{font-size:14px;color:#6c756f}
+.cubuk{position:absolute;left:40px;top:128px;width:820px;height:210px;display:flex;align-items:flex-end;gap:26px;border-bottom:1px solid #d9ddd6}
+.cubuk i{flex:1;background:#b9c9d6;border-radius:5px 5px 0 0;position:relative}.cubuk i.y{background:#3f7fb0}.cubuk em{position:absolute;bottom:-27px;left:0;right:0;text-align:center;font-style:normal;font-size:14px;color:#6c756f}
+table{position:absolute;left:40px;top:388px;width:820px;border-collapse:collapse;font-size:16px}td{padding:9px 0;border-bottom:1px solid #eceee9}td:last-child{text-align:right;font-weight:600}td:nth-child(2){color:#4d5650}
+.not{position:absolute;left:40px;bottom:28px;font-size:15.5px;color:#39413c}
+</style><body><script>
+const q=new URLSearchParams(location.search),tr=q.get('dil')!='en',T=tr?{b:'Haftalık satış',t:'Kuzey Kahve · 14–20 Aralık',k:'48.250 ₺',s:'312 sipariş',g:['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'],r:[['Elif Demir','elif@ornek.com','1.240 ₺'],['Kaan Yıldız','kaan@ornek.com','985 ₺'],['Defne Acar','defne@ornek.com','870 ₺']],n:'Cumartesi kampanyası satışları iki katına çıkardı.',h:'Panel',a:'kuzeykahve.ornek/panel'}
+:{b:'Weekly sales',t:'North Coffee · 14–20 December',k:'$4,825',s:'312 orders',g:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],r:[['Ella Stone','ella@example.com','$124'],['Kyle Reed','kyle@example.com','$98'],['Daisy Moss','daisy@example.com','$87']],n:'The Saturday campaign doubled our sales.',h:'Dashboard',a:'northcoffee.example/dashboard'}
+const h=[84,96,78,104,122,204,140],kart=`<div class=kart><h2>${T.b}</h2><div class=t>${T.t}</div><div class=kpi><b>${T.k}</b><span>${T.s}</span></div><div class=cubuk>${h.map((v,i)=>`<i class="${i==5?'y':''}" style="height:${v}px"><em>${T.g[i]}</em></i>`).join('')}</div><table>${T.r.map(r=>`<tr>${r.map(c=>`<td>${c}`).join('')}`).join('')}</table><div class=not>${T.n}</div></div>`
+document.body.innerHTML=q.get('masa')?`<div class=masa><div class=pencere><div class=ust><b>${T.b}</b>${T.a}</div><h1>${T.h}</h1>${kart}</div></div>`:kart
+</script>

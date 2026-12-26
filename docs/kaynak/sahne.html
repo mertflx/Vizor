@@ -1,0 +1,59 @@
+<!doctype html><meta charset="utf-8"><!-- Tanıtım animasyonları. ?sahne=ana|ekranlar|kaydirma&dil=tr|en&g=<görüntü klasörü>; kare(t) t:0..1 anını çizer. -->
+<style>
+*{box-sizing:border-box;margin:0}body{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;overflow:hidden;background:transparent;color:#16241A}
+.s{position:relative;overflow:hidden;border-radius:36px}.s *{position:absolute}.s span,.s b{white-space:nowrap}
+#ana{width:1600px;height:860px;background:linear-gradient(125deg,#E3F88A,#D9F26B 45%,#BFE255)}
+.logo{left:72px;top:112px;width:124px;height:124px}.yazi{left:72px;top:292px;height:122px}
+.soz{left:72px;top:448px;font-size:35px;line-height:46px;font-weight:600;letter-spacing:-.3px;white-space:pre}
+.adim{left:72px;top:650px}.adim div{left:0;height:44px;display:flex;align-items:center;gap:14px;font-size:22px;font-weight:600}.adim svg{position:static;width:30px;height:30px}.adim span{position:static}
+.cam{left:596px;top:70px;width:980px;height:720px;border-radius:12px;overflow:hidden;background:#222}.golge{left:596px;top:70px;width:980px;height:720px;border-radius:12px;box-shadow:0 36px 90px #1a2a1088,0 0 0 1px #0003}
+.sec{border:2px solid #D9F26B;outline:1px solid #16241A}.kose{width:9px;height:9px;background:#D9F26B;outline:1px solid #16241A}.etiket{background:#D9F26B;color:#16241A;font-size:13px;border-radius:5px;padding:4px 8px}
+.imlec{width:30px;height:30px;filter:drop-shadow(0 2px 3px #0006)}.arti{width:23px;height:23px}
+.kucuk{width:1000px;height:560px;background:#16241A;color:#E9F3DE;border-radius:28px}
+.kucuk .m{border-radius:10px;overflow:hidden;box-shadow:0 0 0 7px #0b130d,0 0 0 8px #34483a,0 24px 50px #0008}.kucuk .ad{font-size:17px;color:#9DB3A2;font-weight:600}
+</style><body><script>
+const q=new URLSearchParams(location.search),tr=q.get('dil')!='en',G=q.get('g'),sahne=q.get('sahne')||'ana',L=(a,b)=>tr?a:b
+const c01=x=>Math.max(0,Math.min(1,x)),ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,ar=(t,a,b)=>ease(c01((t-a)/(b-a))),kar=(a,b,f)=>a+(b-a)*f,$=s=>document.querySelector(s)
+const M='M0,0 H56 V26 H26 V56 H0 Z',K='M33,33 H56 V56 H33 Z',W='M0,0 H16.5 L30,39 L43.5,0 H60 L38,60 H22 Z M66,0 H81 V60 H66 Z M66,-23 H81 V-8 H66 Z M90,0 H139 V12.5 L109,47 H139 V60 H89 V47.5 L119,13 H90 Z M146,30 A31.5,31.5 0 1 1 209,30 A31.5,31.5 0 1 1 146,30 Z M161,30 A16.5,17.5 0 1 0 194,30 A16.5,17.5 0 1 0 161,30 Z M159,-23 H174 V-8 H159 Z M181,-23 H196 V-8 H181 Z M217,0 H231.5 V8.5 C235,2 241,-1 249.500,-1 V14 C238,14 232,20 232,32 V60 H217 Z'
+const ok='<svg class="imlec" viewBox="0 0 24 24"><path d="M5,3 L19.5,11 L12.8,12.9 L9.6,19.5 Z" fill="#fff" stroke="#16241A" stroke-width="1.6" stroke-linejoin="round"/></svg>',arti='<svg class="arti" viewBox="0 0 23 23"><path d="M11.5,0 V23 M0,11.5 H23" stroke="#fff" stroke-width="3"/><path d="M11.5,1 V22 M1,11.5 H22" stroke="#000"/></svg>'
+const simge=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="${d}"/></svg>`
+const yer=(e,x,y,w,h)=>{e.style.left=x+'px';e.style.top=y+'px';if(w!=null){e.style.width=Math.max(0,w)+'px';e.style.height=Math.max(0,h)+'px'}},gor=(e,o)=>e.style.opacity=o
+const say=n=>Math.round(n).toLocaleString(L('tr','en'))
+// Seçim kutusu: çizgiler seçimin dışında, sağ altta logodaki ayrılan köşe
+const secim='<div class="sec"></div><div class="kose"></div><span class="etiket"></span>',sec=(k,x,y,w,h,yazi)=>{const [a,b,c]=k.querySelectorAll('.sec,.kose,.etiket');yer(a,x-2,y-2,w+4,h+4);yer(b,x+w,y+h);yer(c,x+w+14,y+h+16);c.textContent=yazi}
+const S={ana(){
+  document.body.innerHTML=`<div class=s id=ana><svg class=logo viewBox="0 0 96 96" style="overflow:visible"><rect width=96 height=96 rx=22 fill="#16241A"/><g transform="translate(20 20)" fill="#D9F26B"><path d="${M}"/><path id=lk d="${K}"/></g></svg>
+  <svg class=yazi viewBox="0 -23 250 84"><path fill="#16241A" fill-rule=evenodd d="${W}"/></svg>
+  <div class=soz>${L('Windows için ekran\ngörüntüsü: seç,\nişaretle, oku.','Screenshots for Windows:\nselect, mark up, read.')}</div>
+  <div class=adim>${[[L('Alan seç','Select an area'),'M4,9 V4 H9 M15,4 H20 V9 M4,15 V20 H9 M20,15 V20 H15'],[L('İşaretle ve gizle','Mark up and redact'),'M5,19 L19,5 M9,5 H19 V15'],[L('Metni kopyala','Copy the text'),'M5,8 V5 H19 V8 M12,5 V19 M9,19 H15']].map((a,i)=>`<div style="top:${i*50}px">${simge(a[1])}<span>${a[0]}</span></div>`).join('')}</div>
+  <div class=golge></div><div class=cam><img id=masa src="${G}/masa.png" style="left:-470px;top:-163px"><div id=kar style="box-shadow:0 0 0 2000px #0e0e0e7a"></div>${[...Array(29)].map((_,i)=>`<img class=e src="${G}/e-${String(i).padStart(2,'0')}.png">`).join('')}<div id=sk style="left:0;top:0">${secim}</div><div id=fl style="background:#fff;left:40px;top:97px;width:900px;height:580px"></div></div>
+  <img id=bil src="${G}/bildirim.png"><div id=im style="left:0;top:0">${ok}</div><div id=ar style="left:0;top:0">${arti}</div></div>`
+  const E=[...document.querySelectorAll('.e')],A=[...document.querySelectorAll('.adim div')],bil=$('#bil')
+  return t=>{t*=8;const d=ar(t,.5,1.8),x=40+900*d,y=97+580*d,cik=ar(t,1.95,2.35),son=ar(t,7.6,7.95),secili=t>.5&&t<2.35
+    gor($('#sk'),secili?1-cik:0);gor($('#kar'),secili&&t<1.95?1:secili?1-cik:0);yer($('#kar'),40,97,900*d,580*d);sec($('#sk'),40,97,900*d,580*d,`${say(900*d)} × ${say(580*d)}`)
+    gor($('#fl'),t>1.9&&t<2.3?.75*(1-c01((t-1.9)/.4)):0)
+    let n=0;const g=(a,b,i,j)=>{if(t>=a)n=Math.round(kar(i,j,ar(t,a,b)))};g(2.75,3.3,1,8);g(3.45,3.45,9,9);g(3.8,4.35,10,17);g(4.65,5.2,18,25);g(5.4,5.4,26,26);g(5.6,5.6,27,27);g(5.75,5.75,28,28)
+    E.forEach((e,i)=>gor(e,i==n?cik*(1-son):0))
+    // İmleç: seçimde artı, sonra ok
+    const P=[[2.3,940,677],[2.7,510,189],[3.3,656,239],[3.42,430,185],[3.75,730,119],[4.35,916,205],[4.6,308,483],[5.2,558,603],[5.38,374,167],[5.58,734,121],[6.05,203,30],[6.9,203,30],[7.7,40,97]];let p=[940,677];for(let i=1;i<P.length;i++)if(t>=P[i-1][0]){const f=ar(t,P[i-1][0],P[i][0]);p=[kar(P[i-1][1],P[i][1],f),kar(P[i-1][2],P[i][2],f)]}
+    const se=t<2.1||t>7.6;gor($('#ar'),se?1:0);gor($('#im'),se?0:1);if(t<.5)p=[40,97];else if(t<2.3)p=[x,y];yer($('#ar'),596+p[0]-11,70+p[1]-11);const bas=t>6.05&&t<6.25?.86:1;yer($('#im'),596+p[0]-6,70+p[1]-4);$('#im').style.transform=`scale(${bas})`
+    const b=ar(t,6.25,6.6)*(1-ar(t,7.45,7.7));gor(bil,b);yer(bil,1588-bil.naturalWidth*1.35,800-bil.naturalHeight*1.35+40*(1-b),bil.naturalWidth*1.35,bil.naturalHeight*1.35)
+    const s=t<2.3?0:t<5.95?1:2;A.forEach((e,i)=>{gor(e,i==(t>7.6?0:s)?1:.42);e.style.transform=`translateX(${i==(t>7.6?0:s)?8:0}px)`})
+    const k=ar(t,.4,1.2)*(1-ar(t,2.1,2.6));$('#lk').setAttribute('transform',`translate(${7*k} ${7*k})`)}
+},ekranlar(){
+  const dolu=(w,h,z,n)=>`<div style="left:0;top:0;width:${w}px;height:${h}px;background:linear-gradient(140deg,#6d93a0,#2f4a57)"></div>`+n.map(a=>`<div style="left:${a[0]}px;top:${a[1]}px;width:${a[2]}px;height:${a[3]}px;background:#f6f7f3;border-radius:7px;box-shadow:0 8px 20px #0005"><div style="left:0;top:0;width:100%;height:16px;background:#dfe3da;border-radius:7px 7px 0 0"></div>${[...Array(a[4])].map((_,i)=>`<div style="left:16px;top:${32+i*18*z}px;width:${(a[2]-32)*[.9,.7,.82,.5,.76,.6][i%6]}px;height:${7*z}px;background:#b9c5bd;border-radius:3px"></div>`).join('')}</div>`).join('')
+  document.body.innerHTML=`<div class="s kucuk"><div class=m id=m1 style="left:44px;top:150px;width:370px;height:208px">${dolu(370,208,1,[[150,40,190,130,5]])}</div><div class=m id=m2 style="left:430px;top:74px;width:526px;height:296px">${dolu(526,296,1.3,[[46,60,250,190,6],[330,40,160,120,3]])}</div>
+  <span class=ad style="left:44px;top:404px">1920 × 1080 · ${L('%100','100%')}</span><span class=ad style="left:430px;top:404px">2560 × 1440 · ${L('%125','125%')}</span><b style="left:44px;top:466px;font-size:27px">${L('Seçim monitörden monitöre kesintisiz geçer.','A selection crosses monitors without a break.')}</b>
+  <div id=k1 style="left:0;top:0;width:1000px;height:560px"><div id=ic style="box-shadow:0 0 0 2000px #0009"></div></div><div id=sk style="left:0;top:0">${secim}</div><div id=ar style="left:0;top:0">${arti}</div></div>`
+  $('#k1').style.clipPath='path("M44,150 h370 v208 h-370 Z M430,74 h526 v296 h-526 Z")'
+  return t=>{t*=5;const d=ar(t,.4,2.6),g=1-ar(t,4.3,4.8),x=250,y=176,X=kar(x,770,d),Y=kar(y,322,d+.12*Math.sin(d*Math.PI));const a=t>.4?1:0;gor($('#sk'),a*g);gor($('#k1'),a*g);yer($('#ic'),x,y,X-x,Y-y);sec($('#sk'),x,y,X-x,Y-y,`${say((X-x)*4.9)} × ${say((Y-y)*4.9)}`);yer($('#ar'),kar(X,x,ar(t,4.3,4.8))-11,kar(Y,y,ar(t,4.3,4.8))-11)}
+},kaydirma(){
+  const H=1240,sat=[...Array(22)].map((_,i)=>`<div style="left:18px;top:${18+i*55}px;width:264px;height:44px;background:#fff;border-radius:7px;border:1px solid #dfe3da"><div style="left:10px;top:9px;width:26px;height:26px;border-radius:6px;background:${['#8fcf63','#7fb1d6','#f0b45a','#d98aa6'][i%4]}"></div><div style="left:48px;top:11px;width:${110+i*37%90}px;height:7px;background:#93a199;border-radius:3px"></div><div style="left:48px;top:26px;width:${70+i*53%80}px;height:6px;background:#cbd3cd;border-radius:3px"></div></div>`).join('')
+  document.body.innerHTML=`<div class="s kucuk"><div style="left:70px;top:74px;width:300px;height:330px;overflow:hidden;background:#eef0ea;border-radius:8px"><div id=l style="left:0;top:0;width:300px;height:${H}px">${sat}</div></div><div id=sk style="left:0;top:0">${secim}</div>
+  ${simge('M4,12 H19 M13,6 L19,12 L13,18').replace('<svg','<svg style="left:432px;top:212px;width:52px;color:#D9F26B"')}
+  <div id=u style="left:560px;top:40px;width:100px;overflow:hidden;background:#eef0ea;border-radius:5px;box-shadow:0 0 0 2px #D9F26B"><div style="left:0;top:0;width:300px;height:${H}px;transform:scale(.3333);transform-origin:0 0">${sat}</div></div><span id=b style="left:690px;top:40px;font-size:44px;font-weight:700"></span><span class=ad style="left:692px;top:98px">${L('tek görüntü','one image')}</span>
+  <b style="left:70px;top:478px;font-size:27px">${L('Uzun sayfa tek görüntüde birleşir.','A long page becomes one image.')}</b></div>`
+  return t=>{t*=5;const f=ar(t,.5,3.7),g=1-ar(t,4.6,4.95),y=(H-330)*f*g;$('#l').style.top=-y+'px';sec($('#sk'),70,74,300,330,'');gor($('#sk').querySelector('.etiket'),0);const h=330+(H-330)*f;$('#u').style.height=h/3+'px';gor($('#u'),t<4.6?c01(t/.3):g);$('#b').textContent=say(h*2)+' px';gor($('#b'),t<4.6?1:g)}
+}}
+window.kare=S[sahne]();kare(+(q.get('t')||0))
+</script>
