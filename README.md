@@ -23,7 +23,7 @@ One 3.1 MB file, written in Rust. Nothing else to install.</p>
 </tr>
 <tr>
 <td><img src="docs/en/yz.webp" width="100%" alt="The selected area is pasted into an AI chat"><br><b>Ask AI.</b> Opens the service you choose in your browser and pastes the picture. You send the message.</td>
-<td valign="top"><b>Hide personal data.</b> <code>Ctrl+Shift+B</code> finds and erases e-mails, phone numbers, IP addresses, card numbers, IBANs, ID numbers, keys and passwords. Text recognition can miss things, so look the picture over before you share it.<br><br>Vizor itself found the six items that disappear in the animation at the top.</td>
+<td valign="top"><b>Hide personal data.</b> <code>Ctrl+Shift+B</code> finds and erases e-mails, phone numbers, IP addresses, card numbers, IBANs, ID numbers, keys and passwords. Text recognition can miss things, so look the picture over before you share it.</td>
 </tr>
 </table>
 
@@ -114,7 +114,7 @@ cargo build --release
 
 `Vizor.exe --selftest <folder>` tests the core. `Vizor.exe --uitest <folder>` tests the windows on your real monitors. Both write a report into the folder and draw their own sample images.
 
-The images on this page are made from the app's own windows by `Vizor.exe --tanit <folder>` and the scenes in [`docs/kaynak`](docs/kaynak).
+The animation at the top is a drawn scene ([`yakin-plan.html`](docs/kaynak/yakin-plan.html)). The other images on this page are made from the app's own windows by `Vizor.exe --tanit <folder>` and the scenes in [`docs/kaynak`](docs/kaynak).
 
 ## Licence
 

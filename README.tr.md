@@ -21,7 +21,7 @@ Rust ile yazılmış 3,1 MB'lık tek dosya. Başka bir şey kurmak gerekmez.</p>
 </tr>
 <tr>
 <td><img src="docs/yz.webp" width="100%" alt="Seçilen alan bir yapay zeka sohbetine yapıştırılır"><br><b>Yapay zekaya sor.</b> Seçtiğin hizmeti tarayıcında açar ve görüntüyü yapıştırır. Mesajı sen gönderirsin.</td>
-<td valign="top"><b>Kişisel bilgileri gizle.</b> <code>Ctrl+Shift+B</code> e-posta, telefon, IP adresi, kart, IBAN, kimlik numarası, anahtar ve parolaları bulup siler. Metin tanıma her şeyi yakalayamaz: paylaşmadan önce göz at.<br><br>Yukarıdaki animasyonda bulunan altı bilgiyi Vizor kendisi buldu.</td>
+<td valign="top"><b>Kişisel bilgileri gizle.</b> <code>Ctrl+Shift+B</code> e-posta, telefon, IP adresi, kart, IBAN, kimlik numarası, anahtar ve parolaları bulup siler. Metin tanıma her şeyi yakalayamaz: paylaşmadan önce göz at.</td>
 </tr>
 </table>
 
@@ -112,7 +112,7 @@ cargo build --release
 
 `Vizor.exe --selftest <klasör>` çekirdeği, `Vizor.exe --uitest <klasör>` pencereleri gerçek monitörlerinde sınar. İkisi de klasöre rapor yazar ve kendi örnek görüntülerini çizer.
 
-Bu sayfadaki görseller, `Vizor.exe --tanit <klasör>` ile alınan gerçek pencere görüntülerinden ve [`docs/kaynak`](docs/kaynak) içindeki sahnelerden üretilir.
+En üstteki animasyon çizilmiş bir sahnedir ([`yakin-plan.html`](docs/kaynak/yakin-plan.html)). Bu sayfadaki diğer görseller, `Vizor.exe --tanit <klasör>` ile alınan gerçek pencere görüntülerinden ve [`docs/kaynak`](docs/kaynak) içindeki sahnelerden üretilir.
 
 ## Lisans
 
