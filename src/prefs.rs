@@ -45,6 +45,8 @@ pub fn open() {
 }
 /// Testler için sekme seçer.
 pub fn select_tab(i: usize) { back(|p| p.switch(i.min(4))); }
+/// Satırın kısayol kaydını başlatır (sınama için).
+pub fn record(i: usize) { if let Some(w) = get() { let c = w.c.clone(); w.b.borrow_mut().start_rec(&c, i); } }
 pub fn core() -> Option<Rc<Core>> { get().map(|w| w.c.clone()) }
 /// Testler olay gönderebilsin.
 pub fn send(e: Ev) -> bool { get().is_some_and(|w| w.send(e)) }
@@ -265,7 +267,7 @@ impl Prefs {
     fn assign(&mut self, i: usize, vk: u16) {
         let win = win::key_down(0x5B) || win::key_down(0x5C);
         let mods = [(win::ctrl(), "Ctrl"), (win::alt(), "Alt"), (win::shift(), "Shift"), (win, "Win")];
-        if !mods.iter().any(|m| m.0) && vk != 0x2C && !(0x70..=0x87).contains(&vk) { self.need_mod = true; return; }
+        if !mods.iter().any(|m| m.0) && !settings::solo_key(vk as u32) { self.need_mod = true; return; }
         let Some(name) = settings::key_name(vk as u32) else { return };
         let combo = mods.iter().filter(|m| m.0).map(|m| m.1).chain([name.as_str()]).collect::<Vec<_>>().join("+");
         settings::with(|s| s.set_hotkey(COMMANDS[i % SLOT].0, i / SLOT, &combo));

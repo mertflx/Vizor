@@ -63,7 +63,7 @@ The people and figures in the images are samples.
 | `Ctrl+Shift+5` | Scrolling capture |
 | `Win+Shift+Y` | Ask AI |
 
-To add a second shortcut to a command, press **+** on its row in Settings.
+To add a second shortcut to a command, press **+** on its row in Settings. F1–F24, Pause, Print Screen, Scroll Lock and media keys also work alone, so a spare key you remapped to F15, for example, can be a shortcut.
 
 <details><summary>While selecting and in the editor</summary>
 

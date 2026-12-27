@@ -61,7 +61,7 @@ Görsellerdeki kişiler ve rakamlar örnektir.
 | `Ctrl+Shift+5` | Kaydırmalı yakalama |
 | `Win+Shift+Y` | Yapay zekaya sor |
 
-Bir işe ikinci kısayol eklemek için Ayarlar'da satırındaki **+** düğmesine bas.
+Bir işe ikinci kısayol eklemek için Ayarlar'da satırındaki **+** düğmesine bas. F1–F24, Pause, Print Screen, Scroll Lock ve medya tuşları tek başına da atanır; örneğin kullanmadığın bir tuşu F15 yapıp kısayol olarak kullanabilirsin.
 
 <details><summary>Seçerken ve düzenleyicide</summary>
 

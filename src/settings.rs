@@ -231,6 +231,9 @@ pub fn parse_hotkey(s: &str) -> Option<(u32, u32)> {
     (vk != 0).then_some((mods, vk))
 }
 
+/// Tek başına kısayol olabilen, yazı yazmayan tuşlar: Pause, Print Screen, F1–F24, Scroll Lock, tarayıcı, ses, medya ve uygulama tuşları.
+pub fn solo_key(vk: u32) -> bool { matches!(vk, 0x13 | 0x2C | 0x70..=0x87 | 0x91 | 0xA6..=0xB7) }
+
 /// Sanal tuş kodunun ayar dosyasındaki adı.
 pub fn key_name(vk: u32) -> Option<String> {
     Some(match vk {
