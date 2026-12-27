@@ -1,8 +1,8 @@
 <p align="right"><b>English</b> · <a href="README.tr.md">Türkçe</a></p>
 
-<p align="center"><img src="docs/en/vizor.webp" width="100%" alt="Vizör: select an area, mark it up, hide personal data, copy the text"></p>
+<p align="center"><img src="docs/en/vizor.webp" width="100%" alt="Vizor: select an area, mark it up, hide personal data, copy the text"></p>
 
-<h1 align="center">Vizör</h1>
+<h1 align="center">Vizor</h1>
 <p align="center">A screenshot tool for Windows: select, mark up, measure, hide private details, read text.<br>
 One 3.1 MB file, written in Rust. Nothing else to install.</p>
 
@@ -18,12 +18,12 @@ One 3.1 MB file, written in Rust. Nothing else to install.</p>
 <td width="50%"><img src="docs/en/ekranlar.webp" width="100%" alt="A selection that starts on one monitor and ends on another"><br><b>Several monitors.</b> All are captured at the same moment and in their own pixels, even when their scaling differs.</td>
 </tr>
 <tr>
-<td><img src="docs/en/kaydirma.webp" width="100%" alt="A scrolling page becomes one tall image"><br><b>Scrolling capture.</b> Select the area; Vizör scrolls and stitches the parts. You can also scroll by hand.</td>
+<td><img src="docs/en/kaydirma.webp" width="100%" alt="A scrolling page becomes one tall image"><br><b>Scrolling capture.</b> Select the area; Vizor scrolls and stitches the parts. You can also scroll by hand.</td>
 <td><img src="docs/en/kesme.webp" width="100%" alt="An empty strip is taken out and the two sides join"><br><b>Cut out.</b> Removes the part you don't need. It can mark the join with a dashed line.</td>
 </tr>
 <tr>
 <td><img src="docs/en/yz.webp" width="100%" alt="The selected area is pasted into an AI chat"><br><b>Ask AI.</b> Opens the service you choose in your browser and pastes the picture. You send the message.</td>
-<td valign="top"><b>Hide personal data.</b> <code>Ctrl+Shift+B</code> finds and erases e-mails, phone numbers, IP addresses, card numbers, IBANs, ID numbers, keys and passwords. Text recognition can miss things, so look the picture over before you share it.<br><br>Vizör itself found the six items that disappear in the animation at the top.</td>
+<td valign="top"><b>Hide personal data.</b> <code>Ctrl+Shift+B</code> finds and erases e-mails, phone numbers, IP addresses, card numbers, IBANs, ID numbers, keys and passwords. Text recognition can miss things, so look the picture over before you share it.<br><br>Vizor itself found the six items that disappear in the animation at the top.</td>
 </tr>
 </table>
 
@@ -90,8 +90,8 @@ Only a small watcher for the shortcuts and the tray icon stays in memory. Captur
 ## Privacy
 
 - Text recognition runs on your computer, with the engine built into Windows.
-- Visual search uploads the area you select to Google or Bing, and only when you use it. Ask AI uploads the picture to the service you choose. Vizör sends nothing else.
-- The last 12 captures are kept in a local folder so you can go back to them. They are deleted when Vizör quits and when it starts.
+- Visual search uploads the area you select to Google or Bing, and only when you use it. Ask AI uploads the picture to the service you choose. Vizor sends nothing else.
+- The last 12 captures are kept in a local folder so you can go back to them. They are deleted when Vizor quits and when it starts.
 - Permanent history is off by default. If you turn it on, captures stay on your computer only, for the time you choose, as they were before anything was hidden.
 
 ## Install
@@ -116,4 +116,4 @@ The images on this page are made from the app's own windows by `Vizor.exe --tani
 
 [MIT](LICENSE). The packages it uses are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
-Inspired by [Shottr](https://shottr.cc) on macOS. Vizör is a separate project and isn't affiliated with it.
+Inspired by [Shottr](https://shottr.cc) on macOS. Vizor is a separate project and isn't affiliated with it.

@@ -58,7 +58,7 @@ pub struct Ov { s: S, pub m: Mon, back: Option<Surface>, sel: Option<IR>, zoomed
 /// Pencereleri açar; sonuç `Sess::result` içine düşer.
 pub fn start(shot: Rc<Shot>, mode: Mode, hint: &str) -> S {
     let (x, y) = cursor(); let s = Rc::new(RefCell::new(Sess { mode, hint: hint.into(), lx: x as f64, ly: y as f64, start: None, lens: settings::with(|s| s.lens), zoom: false, anchor: (x, y), relative: false, space: false, last: (x as f64, y as f64), result: None, wins: vec![], ignore: false, shot: shot.clone() }));
-    let wins: Vec<_> = shot.mons.iter().map(|m| { let w = Wnd::new(Ov { s: s.clone(), m: *m, back: None, sel: None, zoomed: false, marks: vec![], still: vec![], first: true, here: false }, Opt { title: "Vizör seçim", style: WS_POPUP, ex: WS_EX_TOPMOST | WS_EX_TOOLWINDOW, ..Default::default() }, m.b); no_round(w.c.hwnd); w.c.cur.set(windows::core::PCWSTR::null()); w }).collect();
+    let wins: Vec<_> = shot.mons.iter().map(|m| { let w = Wnd::new(Ov { s: s.clone(), m: *m, back: None, sel: None, zoomed: false, marks: vec![], still: vec![], first: true, here: false }, Opt { title: "Vizor seçim", style: WS_POPUP, ex: WS_EX_TOPMOST | WS_EX_TOOLWINDOW, ..Default::default() }, m.b); no_round(w.c.hwnd); w.c.cur.set(windows::core::PCWSTR::null()); w }).collect();
     s.borrow_mut().wins = wins.clone(); for w in &wins { cloak(w.c.hwnd, true); w.c.place(w.b.borrow().m.b, false); w.c.show(false); w.draw_now(); } for w in &wins { cloak(w.c.hwnd, false); } // ilk kare hazır olmadan görünmez: siyah parlama olmaz
     if let Some(w) = wins.iter().find(|w| w.b.borrow().m.b.has(x as f64, y as f64)).or(wins.first()) { w.c.activate(); } s
 }

@@ -38,7 +38,7 @@ pub fn open() {
     unsafe { let _ = AdjustWindowRectExForDpi(&mut q, style, false, Default::default(), (m.k * 96.).round() as u32); }
     let (w, h) = ((q.right - q.left).min(m.work.w), (q.bottom - q.top).min(m.work.h));
     let q = ir(m.work.x + (m.work.w - w) / 2, m.work.y + (m.work.h - h) / 2, w, h);
-    let n = Wnd::new(Prefs::new(), Opt { title: "Vizör Ayarları", style, ..Default::default() }, q);
+    let n = Wnd::new(Prefs::new(), Opt { title: "Vizor Ayarları", style, ..Default::default() }, q);
     CUR.with_borrow_mut(|c| *c = Some(n.clone()));
     n.c.place(q, false); win::dark_title(n.c.hwnd, th().dark); n.c.show(true); n.draw_now(); n.c.activate();
     win::bg(ocr::languages, |v| back(|p| p.langs = Some(v)));

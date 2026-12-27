@@ -152,7 +152,7 @@ fn history_ui(t: &mut T) {
     let close = || { if let Some(c) = lib::core() { c.close(); } sleep(60); };
     lib::open(); sleep(300); t.grab("u21-gecmis-kapali.png", lib::core()); close();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64; let (hour, day) = (3_600_000u64, 86_400_000u64);
-    let names = [("Microsoft Edge", "Vizör – Ekran görüntüsü aracı için çok uzun bir sayfa başlığı"), ("Not Defteri", "notlar.txt"), ("Dosya Gezgini", "İndirilenler"), ("Visual Studio Code", "library.rs"), ("", ""), ("Excel", "Bütçe 2026.xlsx")];
+    let names = [("Microsoft Edge", "Vizor – Ekran görüntüsü aracı için çok uzun bir sayfa başlığı"), ("Not Defteri", "notlar.txt"), ("Dosya Gezgini", "İndirilenler"), ("Visual Studio Code", "library.rs"), ("", ""), ("Excel", "Bütçe 2026.xlsx")];
     for i in 0..30u64 {
         let (w, h) = [(1280, 720), (900, 1400), (160, 90), (1600, 500), (800, 600)][i as usize % 5]; let hue = [SKY, rgb(0xF0, 0xE6, 0x8C), rgb(0xB0, 0xC4, 0xDE), rgb(0xF4, 0xC2, 0xC2), rgb(0xC1, 0xE1, 0xC1), rgb(0xD7, 0xC4, 0xF0)][i as usize % 6];
         let img = draw(w, h, |p| { p.rect(r(0., 0., w as f64, h as f64 * 0.18), hue); for n in 0..6 { p.rect(r(w as f64 * 0.08, h as f64 * (0.28 + 0.11 * n as f64), w as f64 * (0.8 - 0.09 * (n % 4) as f64), h as f64 * 0.05), hue); } txt(p, &format!("{i}"), w as f64 * 0.08, 2., (h as f64 * 0.12).max(10.)); });

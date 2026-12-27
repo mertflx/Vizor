@@ -22,7 +22,7 @@ pub fn open(i: Img, x: i32, y: i32) -> Rc<Core> {
     let (w, h) = t.size(m.k);
     let left = if x + w <= m.work.right() { x } else { x - w }; let top = if y + h <= m.work.bottom() { y } else { y - h };
     let q = ir(left.min(m.work.right() - w).max(m.work.x), top.min(m.work.bottom() - h).max(m.work.y), w, h);
-    let n = Wnd::new(t, Opt { title: "Vizör – Önizleme", style: WS_POPUP, ex: WS_EX_TOPMOST, layered: true, noact: true, ..Default::default() }, q);
+    let n = Wnd::new(t, Opt { title: "Vizor – Önizleme", style: WS_POPUP, ex: WS_EX_TOPMOST, layered: true, noact: true, ..Default::default() }, q);
     CUR.set(Some(n.c.clone()));
     n.c.place(q, false); n.draw_now(); n.c.show(false); n.c.timer(1, SECS);
     n.c.clone()

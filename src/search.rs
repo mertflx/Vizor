@@ -33,7 +33,7 @@ pub fn page(r: &Raster, engine: &str) -> Result<String, String> {
         _ => (format!("https://lens.google.com/v3/upload?hl=tr&ep=subb&re=df&st={ts}&vpw={}&vph={}", b.w, b.h), "encoded_image", "Google Lens", false),
     };
     let kind = if raw { "hidden" } else { "file" };
-    Ok(format!(r#"<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Vizör – Görsel arama</title>
+    Ok(format!(r#"<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Vizor – Görsel arama</title>
 <style>body{{font:16px "Segoe UI",sans-serif;display:grid;place-items:center;height:100vh;margin:0;background:#d9f26b;color:#16241a}}img{{max-width:320px;max-height:240px;border-radius:10px;display:block;margin:0 auto 18px}}@media(prefers-color-scheme:dark){{body{{background:#1a1a1a;color:#f2f2f0}}}}</style>
 <div><img id="i" alt=""><p>{name} açılıyor…</p></div>
 <form id="f" method="post" enctype="multipart/form-data" action="{url}"><input id="x" name="{field}" type="{kind}" hidden></form>

@@ -1,8 +1,8 @@
 <p align="right"><a href="README.md">English</a> · <b>Türkçe</b></p>
 
-<p align="center"><img src="docs/vizor.webp" width="100%" alt="Vizör: alanı seç, işaretle, kişisel bilgileri gizle, metni kopyala"></p>
+<p align="center"><img src="docs/vizor.webp" width="100%" alt="Vizor: alanı seç, işaretle, kişisel bilgileri gizle, metni kopyala"></p>
 
-<h1 align="center">Vizör</h1>
+<h1 align="center">Vizor</h1>
 <p align="center">Windows için ekran görüntüsü aracı: seç, işaretle, ölç, özel bilgileri gizle, metni oku.<br>
 Rust ile yazılmış 3,1 MB'lık tek dosya. Başka bir şey kurmak gerekmez.</p>
 
@@ -16,12 +16,12 @@ Rust ile yazılmış 3,1 MB'lık tek dosya. Başka bir şey kurmak gerekmez.</p>
 <td width="50%"><img src="docs/ekranlar.webp" width="100%" alt="Bir monitörde başlayıp ötekinde biten seçim"><br><b>Birden fazla monitör.</b> Hepsi aynı anda ve kendi pikselleriyle yakalanır; ölçekleri farklı olsa da.</td>
 </tr>
 <tr>
-<td><img src="docs/kaydirma.webp" width="100%" alt="Kayan sayfa tek uzun görüntüye dönüşür"><br><b>Kaydırmalı yakalama.</b> Alanı seç; Vizör kaydırır ve parçaları birleştirir. Elle de kaydırabilirsin.</td>
+<td><img src="docs/kaydirma.webp" width="100%" alt="Kayan sayfa tek uzun görüntüye dönüşür"><br><b>Kaydırmalı yakalama.</b> Alanı seç; Vizor kaydırır ve parçaları birleştirir. Elle de kaydırabilirsin.</td>
 <td><img src="docs/kesme.webp" width="100%" alt="Aradaki boş şerit çıkar ve iki yan birleşir"><br><b>Aradan kesme.</b> Gereksiz bölümü çıkarır; istersen birleştiği yere kesik çizgi koyar.</td>
 </tr>
 <tr>
 <td><img src="docs/yz.webp" width="100%" alt="Seçilen alan bir yapay zeka sohbetine yapıştırılır"><br><b>Yapay zekaya sor.</b> Seçtiğin hizmeti tarayıcında açar ve görüntüyü yapıştırır. Mesajı sen gönderirsin.</td>
-<td valign="top"><b>Kişisel bilgileri gizle.</b> <code>Ctrl+Shift+B</code> e-posta, telefon, IP adresi, kart, IBAN, kimlik numarası, anahtar ve parolaları bulup siler. Metin tanıma her şeyi yakalayamaz: paylaşmadan önce göz at.<br><br>Yukarıdaki animasyonda bulunan altı bilgiyi Vizör kendisi buldu.</td>
+<td valign="top"><b>Kişisel bilgileri gizle.</b> <code>Ctrl+Shift+B</code> e-posta, telefon, IP adresi, kart, IBAN, kimlik numarası, anahtar ve parolaları bulup siler. Metin tanıma her şeyi yakalayamaz: paylaşmadan önce göz at.<br><br>Yukarıdaki animasyonda bulunan altı bilgiyi Vizor kendisi buldu.</td>
 </tr>
 </table>
 
@@ -88,8 +88,8 @@ Bellekte yalnız kısayolları ve saatin yanındaki simgeyi bekleyen küçük bi
 ## Gizlilik
 
 - Metin tanıma, Windows'un kendi motoruyla bilgisayarında çalışır.
-- Görsel arama seçtiğin alanı Google'a veya Bing'e yükler; yalnız sen kullanınca. Yapay zekaya sor, görüntüyü seçtiğin hizmete yükler. Vizör başka hiçbir şey göndermez.
-- Geri dönebilmen için son 12 görüntü bilgisayarındaki bir klasörde tutulur. Vizör kapanınca ve açılınca silinir.
+- Görsel arama seçtiğin alanı Google'a veya Bing'e yükler; yalnız sen kullanınca. Yapay zekaya sor, görüntüyü seçtiğin hizmete yükler. Vizor başka hiçbir şey göndermez.
+- Geri dönebilmen için son 12 görüntü bilgisayarındaki bir klasörde tutulur. Vizor kapanınca ve açılınca silinir.
 - Kalıcı geçmiş kapalı gelir. Açarsan görüntüler yalnız bilgisayarında, seçtiğin süre kadar ve sansürlenmeden önceki haliyle saklanır.
 
 ## Kurulum
@@ -114,4 +114,4 @@ Bu sayfadaki görseller, `Vizor.exe --tanit <klasör>` ile alınan gerçek pence
 
 [MIT](LICENSE). Kullanılan paketler [THIRD-PARTY.md](THIRD-PARTY.md) dosyasındadır.
 
-macOS'taki [Shottr](https://shottr.cc)'dan esinlendi. Vizör ayrı bir projedir, onunla bağlantısı yoktur.
+macOS'taki [Shottr](https://shottr.cc)'dan esinlendi. Vizor ayrı bir projedir, onunla bağlantısı yoktur.

@@ -30,7 +30,7 @@ pub fn check_exit() {
     if loaded { for s in &slots { if let Some(d) = &s.doc { if !s.saved { session::save_doc(s.id, &d.borrow()); } } } let ix = A.with_borrow(|a| session::Index { docs: slots.iter().map(|s| s.id).collect(), cur: a.cur, clip: editor::clip_get(), area: a.area }); session::save_index(&ix); session::sweep(&ix); } unsafe { PostQuitMessage(0); }
 }
 fn command(s: &str) { if let Some(f) = s.strip_prefix("open:") { open_file(Path::new(f)) } else if s == "tray" { tray_menu() } else if s == "hello" { hello() } else if s == "clash" { clash() } else { run(s) } }
-fn hello() { let h = |i: &str| settings::with(|s| s.hotkeys.get(i).cloned().unwrap_or_default()); toast::show("Vizör çalışıyor", &format!("Alan seç: {}   •   Tam ekran: {}\nTüm komutlar saatin yanındaki simgede.", h("area"), h("full")), vec![]); if hotkey_errors() != 0 { clash(); } }
+fn hello() { let h = |i: &str| settings::with(|s| s.hotkeys.get(i).cloned().unwrap_or_default()); toast::show("Vizor çalışıyor", &format!("Alan seç: {}   •   Tam ekran: {}\nTüm komutlar saatin yanındaki simgede.", h("area"), h("full")), vec![]); if hotkey_errors() != 0 { clash(); } }
 fn clash() { let m = hotkey_errors(); if m == 0 { return; } let l: Vec<_> = settings::COMMANDS.iter().enumerate().filter(|(i, _)| (m | m >> 16) >> i & 1 == 1).map(|(_, c)| c.1).collect(); toast::show("Bazı kısayollar kullanımda", &format!("{} kısayolunu başka bir uygulama kullanıyor.", l.join(", ")), vec![("Ayarlar".into(), Rc::new(crate::prefs::open))]); }
 
 // ---- Komutlar ----

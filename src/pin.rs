@@ -25,7 +25,7 @@ pub fn open(i: Img, x: i32, y: i32) -> Rc<Core> {
     if fit < 1. { x = x.min(m.work.right() - (iw * fit) as i32).max(m.work.x); y = y.min(m.work.bottom() - (ih * fit) as i32).max(m.work.y); }
     let pin = Pin { me: Weak::new(), ui: Ui::default(), zoom: fit, min: fit.min(0.1), max: (10000. / iw.max(ih)).min(8.).max(1.), img: i, at: (x, y), pad: 0, lay: IR::default(), size: (0, 0), op: 1., hover: false, grab: None, pending: false };
     // Önce hedef monitöre aç (DPI belli olsun), sonra gerçek boyutu uygula.
-    let n = Wnd::new(pin, Opt { title: "Vizör – Sabitlenen", style: WS_POPUP, ex: WS_EX_TOPMOST, layered: true, ..Default::default() }, ir(x, y, 100, 100));
+    let n = Wnd::new(pin, Opt { title: "Vizor – Sabitlenen", style: WS_POPUP, ex: WS_EX_TOPMOST, layered: true, ..Default::default() }, ir(x, y, 100, 100));
     { let mut b = n.b.borrow_mut(); b.me = Rc::downgrade(&n); b.pad = (PAD * n.c.k.get()).round() as i32; }
     n.c.cur.set(IDC_SIZEALL);
     PINS.with_borrow_mut(|v| v.push(n.c.clone()));

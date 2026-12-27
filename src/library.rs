@@ -203,7 +203,7 @@ pub fn open() {
     let (w, h) = (ow.min(m.work.w), oh.min(m.work.h)); let q = ir(m.work.x + (m.work.w - w) / 2, m.work.y + (m.work.h - h) / 2, w, h);
     let mut l = Lib { ui: Ui::default(), q: Edit::new(""), all: vec![], shown: vec![], rows: vec![], laid: 0, cols: 1, card: (CARD_MIN, 0.), total: 0., view: R::default(), off: 0., pics: HashMap::new(), pending: HashSet::new(), clock: 0, wanted: 0, confirm: false, inside: false, focus: false, select: false, grab: None, double: false, frame };
     l.load();
-    let n = Wnd::new(l, Opt { title: "Vizör – Geçmiş", style, ..Default::default() }, q);
+    let n = Wnd::new(l, Opt { title: "Vizor – Geçmiş", style, ..Default::default() }, q);
     CUR.with_borrow_mut(|c| *c = Some(n.clone()));
     n.c.place(q, false); win::dark_title(n.c.hwnd, th().dark); n.c.show(true); n.draw_now(); n.c.activate();
 }

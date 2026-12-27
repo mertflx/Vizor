@@ -17,7 +17,7 @@ thread_local! { static ED: RefCell<Option<EdWnd>> = const { RefCell::new(None) }
 pub fn clip_get() -> Option<Ann> { CLIP.with_borrow(|c| c.clone()) } pub fn clip_set(a: Option<Ann>) { CLIP.set(a) }
 pub fn get() -> Option<EdWnd> { ED.with_borrow(|e| e.clone()).filter(|e| e.c.alive()) }
 pub fn create() -> EdWnd {
-    if let Some(e) = get() { return e; } let m = mon_cursor(); let w = Wnd::new(Editor { cv: Canvas::new(), ui: Ui::default(), back: false, dot: None, vis: 14, bar_only: false, full: false, drag: None }, Opt { title: "Vizör", style: WS_OVERLAPPEDWINDOW, frameless: true, drop: true, ..Default::default() }, ir(m.work.x + 60, m.work.y + 60, (1080. * m.k) as i32, (560. * m.k) as i32));
+    if let Some(e) = get() { return e; } let m = mon_cursor(); let w = Wnd::new(Editor { cv: Canvas::new(), ui: Ui::default(), back: false, dot: None, vis: 14, bar_only: false, full: false, drag: None }, Opt { title: "Vizor", style: WS_OVERLAPPEDWINDOW, frameless: true, drop: true, ..Default::default() }, ir(m.work.x + 60, m.work.y + 60, (1080. * m.k) as i32, (560. * m.k) as i32));
     dark_title(w.c.hwnd, th().dark); w.b.borrow_mut().layout(&w.c); ED.set(Some(w.clone())); w
 }
 /// Düzenleyici üzerinde iş yapar ve onu yeniler. Olay işleyicisi içinden çağrılmaz (menü ve açılır kutu eylemleri `defer` ile gelir).

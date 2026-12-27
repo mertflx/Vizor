@@ -6,8 +6,8 @@ FILEVERSION 1,4,1,0
 PRODUCTVERSION 1,4,1,0
 BEGIN
   BLOCK "StringFileInfo" BEGIN BLOCK "041F04B0" BEGIN
-    VALUE "FileDescription", "Vizör"
-    VALUE "ProductName", "Vizör"
+    VALUE "FileDescription", "Vizor"
+    VALUE "ProductName", "Vizor"
     VALUE "FileVersion", "1.4.1"
     VALUE "ProductVersion", "1.4.1"
     VALUE "OriginalFilename", "Vizor.exe"

@@ -42,7 +42,7 @@ pub fn show(title: &str, detail: &str, b: Buttons) {
     let (cx, cy) = (((t.w + 2. * M) * k - 0.01).ceil() as i32, ((t.h + 2. * M) * k - 0.01).ceil() as i32);
     let q = ir(m.work.x + (m.work.w - cx) / 2, m.work.bottom() - cy - (8. * k) as i32, cx, cy);
     let dur = t.dur;
-    let n = Wnd::new(t, Opt { title: "Vizör", style: WS_POPUP, ex: WS_EX_TOPMOST, layered: true, noact: true, ..Default::default() }, q);
+    let n = Wnd::new(t, Opt { title: "Vizor", style: WS_POPUP, ex: WS_EX_TOPMOST, layered: true, noact: true, ..Default::default() }, q);
     CUR.set(Some(n.c.clone()));
     n.c.place(q, false); n.c.set_alpha(0.); n.draw_now(); n.c.show(false);
     n.b.borrow_mut().fade = Some((Instant::now(), 0.));

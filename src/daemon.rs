@@ -31,7 +31,7 @@ fn hotkeys(h: HWND, on: bool) {
     for (n, (i, c)) in (0..2).flat_map(|n| settings::COMMANDS.iter().enumerate().map(move |c| (n, c))) { let k = s.hotkey(c.0, n); if k.is_empty() { continue; } let ok = settings::parse_hotkey(k).is_some_and(|(m, v)| unsafe { RegisterHotKey(Some(h), (100 + 20 * n + i) as i32, HOT_KEY_MODIFIERS(m | 0x4000), v).is_ok() }); if !ok { e |= 1 << (16 * n + i); } } ST.with_borrow_mut(|d| d.errors = e);
 }
 fn tray(m: NOTIFY_ICON_MESSAGE) { let h = HWND(MAIN.get() as _); unsafe {
-    let mut n = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: h, uID: 1, uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP, uCallbackMessage: TRAY, ..Default::default() }; for (d, s) in n.szTip.iter_mut().zip("Vizör".encode_utf16()) { *d = s; }
+    let mut n = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: h, uID: 1, uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP, uCallbackMessage: TRAY, ..Default::default() }; for (d, s) in n.szTip.iter_mut().zip("Vizor".encode_utf16()) { *d = s; }
     if m != NIM_DELETE { let s = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()); n.hIcon = LoadImageW(Some(inst()), PCWSTR(1 as _), IMAGE_ICON, s, s, LR_SHARED).map(|i| HICON(i.0)).unwrap_or_default(); } let _ = Shell_NotifyIconW(m, &n);
 } }
 /// Görsel arama için yazılan geçici sayfaları siler: görsel diskte kalmasın.
@@ -53,7 +53,7 @@ pub fn run(cmd: &str) {
     session::wipe(); sweep(); reg_class(w!("Vizor.Bekci"), Some(wp), Default::default());
     unsafe {
         // Tepsi "TaskbarCreated" yayınını yalnız üst düzey pencereler alır; komutlar için ileti penceresi ayrı durur
-        let top = CreateWindowExW(WS_EX_TOOLWINDOW, w!("Vizor.Bekci"), &hs("Vizör"), WS_POPUP, 0, 0, 0, 0, None, None, Some(inst()), None); let Ok(h) = CreateWindowExW(Default::default(), w!("Vizor.Bekci"), None, Default::default(), 0, 0, 0, 0, Some(HWND_MESSAGE), None, Some(inst()), None) else { return };
+        let top = CreateWindowExW(WS_EX_TOOLWINDOW, w!("Vizor.Bekci"), &hs("Vizor"), WS_POPUP, 0, 0, 0, 0, None, None, Some(inst()), None); let Ok(h) = CreateWindowExW(Default::default(), w!("Vizor.Bekci"), None, Default::default(), 0, 0, 0, 0, Some(HWND_MESSAGE), None, Some(inst()), None) else { return };
         MAIN.set(h.0 as isize); ST.with_borrow_mut(|d| d.taskbar = RegisterWindowMessageW(w!("TaskbarCreated"))); let _ = top; hotkeys(h, true); tray(NIM_ADD); if cmd.is_empty() { go(h, "hello"); } else if cmd != "-" { go(h, cmd); } if ST.with_borrow(|d| d.errors) != 0 && !cmd.is_empty() { go(h, "clash"); }
         SetTimer(Some(h), T_TRIM, 3000, None); let mut m = MSG::default(); while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
     }

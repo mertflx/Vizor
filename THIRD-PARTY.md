@@ -1,6 +1,6 @@
 # Third-party packages
 
-Vizör is built with these Rust crates. Each stays under its own licence.
+Vizor is built with these Rust crates. Each stays under its own licence.
 
 | Crate | Licence |
 |---|---|
