@@ -232,6 +232,12 @@ pub fn measure(s: &Raster, x: i32, y: i32, horizontal: bool, tol: i32) -> (i32, 
     (a, b + 1)
 }
 
+/// İmlecin pikselinden dört yöne ölçer: yatay ve dikey aralığın kesiştiği kutu.
+pub fn gauge(s: &Raster, x: i32, y: i32, tol: i32) -> IR {
+    let ((a, b), (c, d)) = (measure(s, x, y, true, tol), measure(s, x, y, false, tol));
+    ir(a, c, b - a, d - c)
+}
+
 pub fn average(s: &Raster, q: IR) -> Col {
     let q = clip(q, s);
     let (mut sum, mut n) = ([0u64; 3], 0u64);

@@ -5,7 +5,7 @@ use crate::{geom::*, gfx::*, pixels, settings, theme::{INK, LIME}, win::*};
 use std::{cell::RefCell, rc::Rc};
 use windows::Win32::{Foundation::RECT, Graphics::Gdi::*, UI::WindowsAndMessaging::*};
 
-#[derive(Clone, Copy, PartialEq)] pub enum Mode { Area, Window }
+#[derive(Clone, Copy, PartialEq)] pub enum Mode { Area, Window, Measure }
 pub const ZOOM: f64 = 8.;
 const DIM: u32 = 122; const DIM_C: u32 = 14; const TAG: Col = argb(235, 26, 26, 26);
 
@@ -24,6 +24,11 @@ impl Sess {
         let s = self.start?; let (mut x, mut y) = self.c(); if shift() { let d = (x - s.0).abs().max((y - s.1).abs()); x = s.0 + if x < s.0 { -d } else { d }; y = s.1 + if y < s.1 { -d } else { d }; }
         let (x0, y0, x1, y1) = (s.0.min(x).max(h.x0), s.1.min(y).max(h.y0), s.0.max(x).min(h.x0 + h.img.w - 1), s.1.max(y).min(h.y0 + h.img.h - 1)); Some(ir(x0, y0, x1 - x0 + 1, y1 - y0 + 1))
     }
+    /// Ölçüm modunda imlecin çevresindeki aynı renkli aralık (sanal ekran koordinatı), monitörle sınırlı.
+    pub fn gauge(&self) -> Option<IR> {
+        let m = self.mon()?.b; let h = &self.shot; let (x, y) = self.c(); let q = pixels::gauge(&h.img, x - h.x0, y - h.y0, settings::tolerance());
+        let (x0, y0, x1, y1) = ((q.x + h.x0).max(m.x), (q.y + h.y0).max(m.y), (q.right() + h.x0).min(m.right()), (q.bottom() + h.y0).min(m.bottom())); Some(ir(x0, y0, x1 - x0, y1 - y0))
+    }
     /// Alan modunda, sürükleme başlamadan imlecin altındaki pencere: tek tık onu yakalar.
     pub fn hover(&self) -> Option<IR> {
         if self.mode != Mode::Area || self.start.is_some() || self.zoom { return None; } let h = &self.shot; let all = ir(h.x0, h.y0, h.img.w, h.img.h).rf();
@@ -39,10 +44,10 @@ impl Sess {
     }
     fn after(&mut self) { if let (true, Some(s)) = (self.space, self.start) { self.start = Some((s.0 + self.lx.floor() as i32 - self.last.0.floor() as i32, s.1 + self.ly.floor() as i32 - self.last.1.floor() as i32)); } self.last = (self.lx, self.ly); self.refresh(); }
     fn relative(&mut self, zoom: bool, slow: bool) { let want = zoom || slow; if want && !self.relative { self.anchor = cursor(); self.relative = true; } self.zoom = zoom; if !want && self.relative { self.relative = false; let c = self.c(); set_cursor(c.0, c.1); } self.refresh(); }
-    pub fn down(&mut self) { if self.mode == Mode::Window { let s = self.selection(); self.finish(s); return; } self.start = Some(self.c()); self.last = (self.lx, self.ly); self.refresh(); }
+    pub fn down(&mut self) { if self.mode == Mode::Window { let s = self.selection(); self.finish(s); return; } if self.mode == Mode::Measure { let q = self.gauge(); self.finish(q); return; } self.start = Some(self.c()); self.last = (self.lx, self.ly); self.refresh(); }
     pub fn up(&mut self) { if self.start.is_none() { return; } match self.selection() { Some(q) if q.w >= 3 && q.h >= 3 => self.finish(Some(q)), q => { self.start = None; match self.hover().filter(|_| q.is_some_and(|q| q.w < 3 && q.h < 3)) { Some(w) => self.finish(Some(w)), None => self.refresh() } } } }
     fn key(&mut self, vk: u16, down: bool, rep: bool) {
-        match vk { 0x5A => return self.relative(down, ctrl()), 0x11 => return self.relative(self.zoom, down), 0x20 => { self.space = down; self.last = (self.lx, self.ly); return; } 0x10 => return self.refresh(), _ => {} } if !down { return; }
+        match vk { 0x0D if down && self.mode == Mode::Measure => return self.down(), 0x5A if self.mode == Mode::Measure => return, 0x5A => return self.relative(down, ctrl()), 0x11 => return self.relative(self.zoom, down), 0x20 => { self.space = down; self.last = (self.lx, self.ly); return; } 0x10 => return self.refresh(), _ => {} } if !down { return; }
         match vk {
             0x1B => self.finish(None), 0x4C if !rep => { self.lens = !self.lens; let l = self.lens; settings::with(|s| s.lens = l); settings::save(); self.refresh(); } 0x0D => { let q = self.selection().or_else(|| self.mon().map(|m| m.b)); if q.is_some() { self.finish(q); } }
             0x25 | 0x41 => self.nudge(-1, 0), 0x27 | 0x44 => self.nudge(1, 0), 0x26 | 0x57 => self.nudge(0, -1), 0x28 | 0x53 => self.nudge(0, 1), _ => {}
@@ -92,7 +97,12 @@ impl Ov {
             f.ring(grow(q, t + 1), 1, INK); f.ring(grow(q, t), t, LIME); f.mark_ring(grow(q, t + 1), t + 1); let z = (8. * ui).round_ties_even() as i32;
             if q.w > 3 * z && q.h > 3 * z { let c = ir(q.right(), q.bottom(), z, z); f.fill(c, LIME, |_| true); f.ring(c, 1, INK); f.marks.push(c); } // logodaki ayrılan köşe
         }
-        if here && s.start.is_none() { let (x, y) = s.c(); for q in [ir(0, y - m.y, m.w, 1), ir(x - m.x, 0, 1, m.h)] { f.fill(q, argb(120, 0, 0, 0), |_| true); f.fill(q, argb(200, 255, 255, 255), |i| i % 6 < 2); f.marks.push(q); } }
+        if let Some(q) = s.gauge().filter(|_| here && s.mode == Mode::Measure) { // Dört yöne ölçüm çizgileri ve uç çentikleri
+            let (x, y) = s.c(); let (x, y) = (x - m.x, y - m.y); let q = ir(q.x - m.x, q.y - m.y, q.w, q.h); let e = (7. * ui).round_ties_even() as i32;
+            let parts = [ir(q.x, y - t / 2, q.w, t), ir(x - t / 2, q.y, t, q.h), ir(q.x, y - e, t, 2 * e + 1), ir(q.right() - t, y - e, t, 2 * e + 1), ir(x - e, q.y, 2 * e + 1, t), ir(x - e, q.bottom() - t, 2 * e + 1, t)];
+            for z in parts { f.fill(grow(z, 1), INK, |_| true); f.marks.push(grow(z, 1)); } for z in parts { f.fill(z, LIME, |_| true); }
+        }
+        if here && s.start.is_none() && s.mode == Mode::Area { let (x, y) = s.c(); for q in [ir(0, y - m.y, m.w, 1), ir(x - m.x, 0, 1, m.h)] { f.fill(q, argb(120, 0, 0, 0), |_| true); f.fill(q, argb(200, 255, 255, 255), |i| i % 6 < 2); f.marks.push(q); } }
         if let Some(q) = hover.filter(|q| q.w > 6 * t && q.h > 6 * t) { f.ring(grow(q, 1), 2 * t + 2, INK); f.ring(q, 2 * t, LIME); let m = std::mem::take(&mut f.marks); f.mark_ring(grow(q, 1), 2 * t + 2); still.append(&mut f.marks); f.marks = m; } // vurgu pencerenin içinde kalır: tam ekran pencerede de görünür
         f.marks
     }
@@ -121,9 +131,9 @@ impl Ov {
             let (ax, ay) = ((s.anchor.0 - self.m.b.x) as f64, (s.anchor.1 - self.m.b.y) as f64); let v = pixels::scale_view(&s.shot.img, ZOOM, ax - (s.lx - s.shot.x0 as f64) * ZOOM, ay - (s.ly - s.shot.y0 as f64) * ZOOM, full); self.back.as_mut().unwrap().px().copy_from_slice(&v); dirty = vec![full]; self.sel = sel;
         } else if first || self.zoomed || self.sel.is_some() != sel.is_some() { self.sel = sel; self.restore(full); dirty = vec![full]; }
         else { let old = std::mem::replace(&mut self.sel, sel); if let (Some(a), Some(b)) = (old, sel) { if a != b { dirty.extend(minus(a, b)); dirty.extend(minus(b, a)); } } for q in dirty.iter().chain(&was).copied().collect::<Vec<_>>() { self.restore(q); } }
-        self.zoomed = zoom; let mut still = vec![]; let flat = if zoom || s.mode != Mode::Area { vec![] } else { self.lines(&s, &mut still) }; let marks = RefCell::new(flat); let back = self.back.as_ref().unwrap(); let ui = self.m.k;
+        self.zoomed = zoom; let mut still = vec![]; let flat = if zoom || s.mode == Mode::Window { vec![] } else { self.lines(&s, &mut still) }; let marks = RefCell::new(flat); let back = self.back.as_ref().unwrap(); let ui = self.m.k;
         // Alan modunda Direct2D'ye yalnız imlecin çevresi (artı, büyüteç, boyut etiketi) kalır
-        let near = if zoom || s.mode != Mode::Area { full } else { let e = (if s.lens { 185. } else { 145. } * ui) as i32; ir(s.lx as i32 - self.m.b.x - e, s.ly as i32 - self.m.b.y - e, 2 * e, 2 * e) };
+        let near = if zoom || s.mode == Mode::Window { full } else { let e = (if s.lens { 185. } else { 145. } * ui) as i32; ir(s.lx as i32 - self.m.b.x - e, s.ly as i32 - self.m.b.y - e, 2 * e, 2 * e) };
         if self.here(&s, zoom) { back.draw_in(near, |p| self.deco(p, &s, zoom, &marks)); if s.start.is_none() { let (q, t) = self.hint_box(&s); back.draw_in(grow(q.ir(), 3), |p| { p.partial(); p.rr(q, q.h / 2., TAG); p.text(&t, pt(q.x + 16. * ui, q.y + 8. * ui), WHITE); }); still.push(grow(q.ir(), 3)); } } else if s.mode == Mode::Window { back.draw(|p| self.deco(p, &s, zoom, &marks)); } unsafe { let _ = GdiFlush(); } self.marks = marks.into_inner(); if dirty.first() != Some(&full) { dirty.extend(&self.marks); if still != was { dirty.extend(&was); dirty.extend(&still); } } self.still = still; dirty
     }
     fn deco(&self, p: &P, s: &Sess, zoom: bool, marks: &RefCell<Vec<IR>>) {
@@ -139,7 +149,7 @@ impl Ov {
         }
         if !self.here(s, zoom) { return; } let c = if zoom { pt(ax, ay) } else { map(cx as f64, cy as f64) }; let c = pt(c.x.floor() + 0.5, c.y.floor() + 0.5);
         let hover = s.hover();
-        if s.mode == Mode::Area {
+        if s.mode != Mode::Window {
             if zoom && s.start.is_none() { for (col, pen) in [(argb(120, 0, 0, 0), Pen::Flat), (argb(200, 255, 255, 255), Pen::Dot)] { p.line(pt(0., c.y), pt(w, c.y), col, 1., pen); p.line(pt(c.x, 0.), pt(c.x, h), col, 1., pen); } mark(r(0., c.y, w, 0.)); mark(r(c.x, 0., 0., h)); }
             let a = 9. * ui; for (col, t, d) in [(WHITE, 3., a + 1.), (BLACK, 1., a)] { p.line(pt(c.x - d, c.y), pt(c.x + d, c.y), col, t, Pen::Flat); p.line(pt(c.x, c.y - d), pt(c.x, c.y + d), col, t, Pen::Flat); } mark(r(c.x - a - 1., c.y - a - 1., 2. * a + 2., 2. * a + 2.));
         } else { p.el(c, 6. * ui, 6. * ui, LIME); p.s_el(c, 6. * ui, 6. * ui, INK, 2. * ui); mark(r(c.x - 8. * ui, c.y - 8. * ui, 16. * ui, 16. * ui)); }
@@ -149,7 +159,7 @@ impl Ov {
             let m = r(o.x - (cx as f64 - ox + 0.5) * z, o.y - (cy as f64 - oy + 0.5) * z, w * z, h * z); p.clip_geo(&g_el(o, q, q), 1.); p.rect(bx, BLACK); if let Some(v) = bx.intersect(m) { p.img(img, r(o.x - px * z, o.y - py * z, img.w as f64 * z, img.h as f64 * z), 1., Some(v)); }
             let e = r(o.x - z / 2., o.y - z / 2., z, z); p.s_rect(e, INK, 4.); p.s_rect(e, LIME, 2.); p.pop(); p.s_el(o, q, q, LIME, 3. * ui); p.s_el(o, q + 2. * ui, q + 2. * ui, BLACK, 1.); mark(bx.inflate(3. * ui, 3. * ui));
         }
-        let lime = sel.is_some(); let t = text(&sel.or(hover).map_or_else(|| format!("{cx}, {cy}"), |q| format!("{} × {}", q.w, q.h)), Font::Plain, 12. * ui, 400); let (tw, th) = (t.w + 14. * ui, t.h + 6. * ui); let (mut x, mut y) = (c.x + 14. * ui, c.y + 14. * ui); if x + tw > w { x -= tw + 28. * ui; } if y + th > h { y -= th + 28. * ui; }
+        let lime = sel.is_some(); let gauge = s.gauge().filter(|_| s.mode == Mode::Measure); let t = text(&gauge.map_or_else(|| sel.or(hover).map_or_else(|| format!("{cx}, {cy}"), |q| format!("{} × {}", q.w, q.h)), |q| format!("{} × {} px   ±{}", q.w, q.h, settings::tolerance())),Font::Plain, 12. * ui, 400); let (tw, th) = (t.w + 14. * ui, t.h + 6. * ui); let (mut x, mut y) = (c.x + 14. * ui, c.y + 14. * ui); if x + tw > w { x -= tw + 28. * ui; } if y + th > h { y -= th + 28. * ui; }
         p.rr(r(x, y, tw, th), 5. * ui, if lime { LIME } else { TAG }); p.text(&t, pt(x + 7. * ui, y + 3. * ui), if lime { INK } else { WHITE }); mark(r(x, y, tw, th));
     }
     fn here(&self, s: &Sess, zoom: bool) -> bool { zoom || !s.zoom && self.m.b.has(s.lx, s.ly) }
@@ -168,7 +178,7 @@ impl Win for Ov {
     fn ev(&mut self, c: &Rc<Core>, e: &Ev) -> bool {
         let s = self.s.clone(); let mut s = s.borrow_mut();
         match e {
-            Ev::Move(_) => s.moved(), Ev::Down { b: 0, .. } => { c.capture(); s.moved(); if !s.ignore { s.down(); } } Ev::Up { b: 0, .. } => { c.release(); if !s.ignore { s.up(); } } Ev::Up { b: 1, .. } => s.finish(None), Ev::Key { vk, down, rep } => { s.key(*vk, *down, *rep); return true; }
+            Ev::Move(_) => s.moved(), Ev::Down { b: 0, .. } => { c.capture(); s.moved(); if !s.ignore { s.down(); } } Ev::Up { b: 0, .. } => { c.release(); if !s.ignore { s.up(); } } Ev::Up { b: 1, .. } => s.finish(None), Ev::Wheel { d, .. } if s.mode == Mode::Measure && shift() => { settings::step_tolerance(*d > 0.); s.refresh(); }Ev::Key { vk, down, rep } => { s.key(*vk, *down, *rep); return true; }
             Ev::Dpi => { let (c, m) = (c.clone(), self.m); defer(move || if c.alive() { c.place(m.b, false); }); } Ev::Close => { s.finish(None); return true; } Ev::Destroyed => if s.result.is_none() { s.finish(None) }, _ => return false,
         } true
     }

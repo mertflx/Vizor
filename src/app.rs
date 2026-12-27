@@ -42,6 +42,10 @@ fn exec(id: &str) {
     BUSY.set(true); let ed = editor::get(); let was = ed.as_ref().is_some_and(|e| e.c.visible() && unsafe { !IsIconic(e.c.hwnd).as_bool() }); let back = || if was { if let Some(e) = editor::get() { e.c.show(true); e.c.activate(); } }; if was { ed.unwrap().c.hide(); flush(); sleep(90); }
     if id == "delayed" { for i in (1..=3).rev() { toast::show(&format!("{i}…"), "", vec![]); sleep(1000); } } if toast::hide() { flush(); sleep(50); }
     if id == "repeat" { session(); } let shot = Rc::new(Shot::take()); let cur = cursor(); let last = A.with_borrow(|a| a.area);
+    if id == "measure" { // Tıklama ölçüyü panoya kopyalar; Shift+tekerlekle değişen tolerans sonraki sefere kalır
+        let q = overlay::pick(shot, Mode::Measure, "Renk ölçümü  •  Shift+tekerlek: tolerans  •  Tıkla: ölçüyü kopyala  •  L: büyüteç  •  Esc: çık"); settings::save(); back();
+        if let Some(q) = q { let t = format!("{} × {}", q.w, q.h); output::copy_text(&t); toast::show("Ölçü kopyalandı", &format!("{t} px"), vec![]); } return;
+    }
     let q = match (id, last, shot.active) {
         ("full" | "delayed", ..) => Some(mon_at(cur.0 as f64, cur.1 as f64).b), ("repeat", Some(q), _) => Some(q), ("activewindow", _, Some(q)) => Some(q), ("window", ..) => overlay::pick(shot.clone(), Mode::Window, "Yakalanacak pencereye tıkla  •  Esc: vazgeç"),
         _ => overlay::pick(shot.clone(), Mode::Area, match id { "ocr" => "Metni tanınacak alanı seç", "search" => "Görsel aranacak alanı seç", "ai" => "Yapay zekaya sorulacak alanı seç", "scroll" => "Kaydırılacak alanı seç", "scrollmanual" => "Alanı seç, sonra kendin kaydır", _ => "Sürükle: alan  •  Tıkla: pencere  •  L: büyüteç  •  Z: yakınlaş  •  Enter: tüm ekran" }),
@@ -126,7 +130,7 @@ pub fn set_autostart(on: bool) { unsafe { if on { let s: Vec<u16> = format!("\"{
 fn tray_menu() {
     let k = |i: &str| settings::with(|s| s.hotkeys.get(i).cloned().unwrap_or_default()); let m = |t: &str, ic: &'static str, id: &'static str| -> Mi { mi(t, ic, &k(id), move || later(id)) }; let (x, y) = cursor();
     let more = mi("Diğer", "more", "", || {}).sub(vec![m("Son alanı tekrarla", "", "repeat"), m("Etkin pencereyi yakala", "", "activewindow"), m("Pencere seç", "", "window"), m("3 sn gecikmeli yakala", "", "delayed"), m("Elle kaydırmalı yakala", "", "scrollmanual"), sep(), mi("Dosya aç…", "", "", open_dialog), m("Panodan yükle", "paste", "clipboard")]);
-    menu(vec![m("Düzenleyiciyi aç", "edit", "reopen"), sep(), m("Tam ekran yakala", "max", "full"), m("Alan yakala", "crop", "area"), m("Kaydırmalı yakala", "save", "scroll"), m("Metin / QR tanı", "ocr", "ocr"), m("Görsel ara", "search", "search"), m("Yapay zekaya sor", "ai", "ai"), more, sep(),
+    menu(vec![m("Düzenleyiciyi aç", "edit", "reopen"), sep(), m("Tam ekran yakala", "max", "full"), m("Alan yakala", "crop", "area"), m("Kaydırmalı yakala", "save", "scroll"), m("Metin / QR tanı", "ocr", "ocr"), m("Görsel ara", "search", "search"), m("Ekranda piksel ölç", "Ruler", "measure"), m("Yapay zekaya sor", "ai", "ai"), more, sep(),
         mi("Önceki görüntü", "undo", "", || history(if editor::get().is_some_and(|e| e.c.visible()) { -1 } else { 0 })), m("Geçmiş", "history", "history"), mi("Ayarlar", "gear", "", crate::prefs::open), mi("Çıkış", "close", "", || run("quit"))], ir(x, y, 0, 0), None);
 }
 pub fn data(s: &str) -> (Vec<u16>, COPYDATASTRUCT) { let v: Vec<u16> = s.encode_utf16().collect(); let c = COPYDATASTRUCT { dwData: 0x565A, cbData: v.len() as u32 * 2, lpData: v.as_ptr() as _ }; (v, c) }

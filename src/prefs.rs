@@ -8,7 +8,7 @@ const CLIENT: (f64, f64) = (604., 521.); // C#: 620×560 dış boyut
 const TOP: f64 = 72.; // sekme çizgisinin altı
 const WARN: Col = rgb(0xD9, 0x77, 0x06);
 // Öğe numaraları (1..=5 sekmeler)
-const AFTER: Id = 10; const ESC: Id = 11; const THEME: Id = 12; const LANG: Id = 13; const ENGINE: Id = 14; const COLOR: Id = 15; const AI: Id = 16; const DAYS: Id = 17;
+const AFTER: Id = 10; const ESC: Id = 11; const THEME: Id = 12; const LANG: Id = 13; const ENGINE: Id = 14; const COLOR: Id = 15; const AI: Id = 16; const DAYS: Id = 17; const TOASTPOS: Id = 18; const TOASTTIME: Id = 19;
 const CHECK: Id = 20; const JOIN: Id = 26; const HIST: Id = 27; const SHOW: Id = 28; const MAXSCROLL: Id = 30; const FOLDER: Id = 31; const TEMPLATE: Id = 32;
 const OPEN_DIR: Id = 40; const PICK_DIR: Id = 41; const FMT: Id = 42; const RESET: Id = 45; const TOKEN: Id = 50;
 const KEYBOARD: Id = 70; const DEFAULTS: Id = 71; const ADDLANG: Id = 72; const BAR: Id = 90; const KEY: Id = 100; const CLEARKEY: Id = 120; const PLUS: Id = 140; const KEY2: Id = 180; const CLEAR2: Id = 200; /** Satır numarası = komut + 20·sıra */ const SLOT: usize = 20;
@@ -63,13 +63,15 @@ fn choices(id: Id, langs: &Option<Vec<(String, String)>>) -> (Vec<(String, Strin
         ENGINE => (fixed(&[("google", "Google Lens"), ("bing", "Bing")]), s.search_engine),
         DAYS => (fixed(&[("7", "7 gün"), ("30", "30 gün"), ("90", "90 gün"), ("365", "1 yıl"), ("0", "Süresiz")]), s.history_days.to_string()),
         AI => (ai::SERVICES.iter().map(|x| (x.0.to_string(), x.1.to_string())).collect(), s.ai_service),
-        _ => (fixed(&[("hex", "HEX"), ("hexplain", "HEX (# olmadan)"), ("rgb", "RGB"), ("hsl", "HSL"), ("oklch", "OKLCH")]), s.color_format),
+        TOASTPOS => (fixed(&[("top-left", "Sol üst"), ("top", "Üst orta"), ("top-right", "Sağ üst"), ("bottom-left", "Sol alt"), ("bottom", "Alt orta"), ("bottom-right", "Sağ alt")]), s.toast_position),
+        TOASTTIME => (fixed(&[("0", "Otomatik"), ("2", "2 saniye"), ("3", "3 saniye"), ("5", "5 saniye"), ("8", "8 saniye"), ("10", "10 saniye"), ("15", "15 saniye"), ("30", "30 saniye")]), s.toast_seconds.to_string()),
+        _ => (fixed(&[("hex", "HEX"),("hexplain", "HEX (# olmadan)"), ("rgb", "RGB"), ("hsl", "HSL"), ("oklch", "OKLCH")]), s.color_format),
     };
     let i = v.iter().position(|x| x.0 == cur).or_else(|| (id != LANG || langs.is_some()).then_some(0));
     (v, i)
 }
 fn choose(id: Id, v: String) {
-    settings::with(|s| match id { AFTER => s.after_area = v, ESC => s.esc_action = v, THEME => s.theme = v, LANG => s.ocr_language = v, ENGINE => s.search_engine = v, AI => s.ai_service = v, DAYS => s.history_days = v.parse().unwrap_or(30), _ => s.color_format = v });
+    settings::with(|s| match id { AFTER => s.after_area = v, ESC => s.esc_action = v, THEME => s.theme = v, LANG => s.ocr_language = v, ENGINE => s.search_engine = v, AI => s.ai_service = v, DAYS => s.history_days = v.parse().unwrap_or(30), TOASTPOS => s.toast_position = v, TOASTTIME => s.toast_seconds = v.parse().unwrap_or(0), _ => s.color_format = v });
     settings::save(); if id == THEME { theme::apply(); }
 }
 fn launch(target: &'static str) { win::defer(move || if let Err(e) = output::open_url(target) { toast::show("Hata: açılamadı", &e, vec![]); }); }
@@ -157,6 +159,7 @@ impl Prefs {
         self.combo(p, AFTER, 32., y, "Alan seçiminden sonra"); y += 38.; self.combo(p, ESC, 32., y, "Esc tuşu"); y += 38.; self.combo(p, THEME, 32., y, "Tema"); y += 44.;
         let on = [s.auto_copy, s.auto_save, s.hide_after_export, s.expand_canvas, s.show_toasts, self.auto];
         for i in 0..6 { self.check(p, CHECK + i as Id, 32., y + 4., CHECKS[i], on[i]); y += 26.; }
+        y += 14.; self.combo(p, TOASTPOS, 32., y, "Bildirim konumu"); y += 38.; self.combo(p, TOASTTIME, 32., y, "Bildirim süresi"); y += 30.;
         y += 14.; let t = text("En büyük kaydırma yüksekliği", Font::Ui, 13., 400); p.text(&t, pt(32., y + (39. - t.h) / 2.), th().text);
         self.field(p, MAXSCROLL, r(222., y, 90., 39.));
         let t = text("piksel (2000 – 60000)", Font::Ui, 12., 400); p.text(&t, pt(320., y + (39. - t.h) / 2.), th().subtle);
@@ -332,7 +335,7 @@ impl Prefs {
             if let Some(q) = self.ui.rect_of(next) { let v = self.ext[self.tab].0; if q.y <= v.y || q.bottom() >= v.bottom() { self.scroll_to(self.off[self.tab] + q.center().y - v.center().y); } } else { let e = self.ext[self.tab].1; self.scroll_to(if d > 0 && i > 0 { e } else { 0. }); }
         } else if (MAXSCROLL..=TEMPLATE).contains(&id) {
             if vk == 0x0D && id == MAXSCROLL { self.commit(); } else { match self.f[(id - MAXSCROLL) as usize].key(vk, None) { Ed::No => return false, Ed::Changed if id == TEMPLATE => self.template_changed(), _ => {} } }
-        } else if (AFTER..=DAYS).contains(&id) && (vk == 0x26 || vk == 0x28) {
+        } else if (AFTER..=TOASTTIME).contains(&id) &&(vk == 0x26 || vk == 0x28) {
             let (v, i) = choices(id, &self.langs); let i = i.unwrap_or(0); let j = if vk == 0x26 { i.saturating_sub(1) } else { (i + 1).min(v.len() - 1) }; if i != j { choose(id, v[j].0.clone()); }
         } else if vk == 0x20 && matches!(id, CHECK..=HIST | 42..=44) { self.toggle(id); } else { return false; }
         c.redraw(); true
@@ -349,7 +352,7 @@ impl Win for Prefs {
     fn ev(&mut self, c: &Rc<Core>, e: &Ev) -> bool {
         match self.ui.ev(c, e) {
             Out::Down(id, n) => match id {
-                AFTER..=DAYS => { self.set_focus(Some(c), id); if std::mem::take(&mut self.skip) != id { self.drop_menu(c, id); } }
+                AFTER..=TOASTTIME => { self.set_focus(Some(c), id); if std::mem::take(&mut self.skip) != id { self.drop_menu(c, id); } }
                 MAXSCROLL..=TEMPLATE => { self.set_focus(Some(c), id); self.field_mouse(id, true, n); if n == 1 { self.drag = id; } c.redraw(); }
                 BAR => self.grab = Some(self.ui.mouse.y - self.thumb().y),
                 _ => {}
@@ -371,7 +374,7 @@ impl Win for Prefs {
             // Açık listenin kutusuna tıklamak yalnız listeyi kapatır (tık menüden önce buraya etkinleştirme getirir)
             Ev::Active(true) => {
                 self.skip = 0;
-                if self.menu.take().is_some_and(|m| m.alive()) && win::key_async(1) { let (x, y) = win::cursor(); let (ox, oy) = c.to_screen(pt(0., 0.)); let id = self.ui.at(pt((x - ox) as f64, (y - oy) as f64) / c.k.get()); if (AFTER..=DAYS).contains(&id) { self.skip = id; } }
+                if self.menu.take().is_some_and(|m| m.alive()) && win::key_async(1) { let (x, y) = win::cursor(); let (ox, oy) = c.to_screen(pt(0., 0.)); let id = self.ui.at(pt((x - ox) as f64, (y - oy) as f64) / c.k.get()); if (AFTER..=TOASTTIME).contains(&id) { self.skip = id; } }
             }
             Ev::Close => { self.commit(); return false; }
             Ev::Destroyed => { self.commit(); self.stop_rec(); self.menu = None; CUR.with_borrow_mut(|w| *w = None); }

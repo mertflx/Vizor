@@ -10,7 +10,7 @@ pub type DocRef = Rc<RefCell<Doc>>;
 struct Editing { a: Ann, new: bool, e: Edit }
 pub struct Canvas {
     pub doc: Option<DocRef>, pub tool: Kind, pub selected: Option<u64>, pub marquee: Option<R>, pub zoom: f64, pub off: Pt, pub mouse: Pt, pub cur: PCWSTR, pub k: f64, pub vw: f64, pub vh: f64, pub focus: bool,
-    pub drag: Drag, down: Pt, last: Pt, off0: Pt, handle: usize, space: bool, zkey: bool, moved: bool, dup: bool, mq0: R, made: Option<u64>, edit: Option<Editing>, contrast: Option<f64>, measure: Option<bool>, tol: i32, fitted: bool, text_drag: bool,
+    pub drag: Drag, down: Pt, last: Pt, off0: Pt, handle: usize, space: bool, zkey: bool, moved: bool, dup: bool, mq0: R, made: Option<u64>, edit: Option<Editing>, contrast: Option<f64>, measure: Option<bool>, fitted: bool, text_drag: bool,
 }
 const INK: Col = crate::theme::INK; const LIME: Col = crate::theme::LIME; const TAG: Col = argb(232, 26, 26, 26);
 fn sq(o: Pt, p: Pt) -> Pt { let s = (p.x - o.x).abs().max((p.y - o.y).abs()); pt(o.x + if p.x < o.x { -s } else { s }, o.y + if p.y < o.y { -s } else { s }) }
@@ -25,7 +25,7 @@ fn rank(k: Kind) -> i32 { match k { Kind::Blur => 0, Kind::Image => 1, Kind::Spo
 fn top(d: &Doc, p: Pt, t: f64) -> Option<(u64, Kind)> { let mut v: Vec<&Ann> = d.items.iter().collect(); v.sort_by_key(|a| rank(a.kind)); v.iter().rev().find(|a| render::hit(a, p, t)).map(|a| (a.id, a.kind)) }
 
 impl Canvas {
-    pub fn new() -> Canvas { Canvas { doc: None, tool: Kind::Select, selected: None, marquee: None, zoom: 1., off: pt(0., 0.), mouse: pt(0., 0.), cur: IDC_ARROW, k: 1., vw: 0., vh: 0., focus: true, drag: Drag::None, down: pt(0., 0.), last: pt(0., 0.), off0: pt(0., 0.), handle: 0, space: false, zkey: false, moved: false, dup: false, mq0: R::default(), made: None, edit: None, contrast: None, measure: None, tol: 12, fitted: true, text_drag: false } }
+    pub fn new() -> Canvas { Canvas { doc: None, tool: Kind::Select, selected: None, marquee: None, zoom: 1., off: pt(0., 0.), mouse: pt(0., 0.), cur: IDC_ARROW, k: 1., vw: 0., vh: 0., focus: true, drag: Drag::None, down: pt(0., 0.), last: pt(0., 0.), off0: pt(0., 0.), handle: 0, space: false, zkey: false, moved: false, dup: false, mq0: R::default(), made: None, edit: None, contrast: None, measure: None, fitted: true, text_drag: false } }
     pub fn load(&mut self, d: DocRef) { self.end_text(true); self.doc = Some(d); self.selected = None; self.set_mq(None); self.measure = None; self.tool = Kind::Select; self.cur = IDC_ARROW; self.fit(); }
     pub fn resize(&mut self, w: f64, h: f64, k: f64) { if w != self.vw || h != self.vh || k != self.k { self.vw = w; self.vh = h; self.k = k; if self.fitted { self.fit(); } } }
     fn d(&self) -> Option<DocRef> { self.doc.clone() }
@@ -70,16 +70,25 @@ impl Canvas {
             for h in hs { let c = self.to_scr(h); p.el(c, 5. * k, 5. * k, LIME); p.s_el(c, 5. * k, 5. * k, INK, 2. * k); }
         }
         if let Some((hz, m)) = self.measure.and_then(|h| self.measured(&d, h).map(|m| (h, m))) {
-            let (a, b) = (self.to_scr(m.p[0]), self.to_scr(m.p[1])); let n = if hz { pt(0., 7. * k) } else { pt(7. * k, 0.) }; for (c, w) in [(INK, 4. * k), (LIME, 2. * k)] { p.line(a, b, c, w, Pen::Flat); p.line(a - n, a + n, c, w, Pen::Flat); p.line(b - n, b + n, c, w, Pen::Flat); }
-            self.label(p, &format!("{:.0} px", (m.p[1] - m.p[0]).len()), (a.x + b.x) / 2. + if hz { 0. } else { 40. * k }, (a.y + b.y) / 2. + if hz { 10. * k } else { -9. * k }, true);
+            self.ruler(p, &m, hz); let (a, b) = (self.to_scr(m.p[0]), self.to_scr(m.p[1]));
+            self.label(p, &format!("{:.0} px   ±{}", (m.p[1] - m.p[0]).len(), settings::tolerance()), (a.x + b.x) / 2. + if hz { 0. } else { 56. * k }, (a.y + b.y) / 2. + if hz { 10. * k } else { -9. * k }, true);
+        } else if let Some((h, v)) = self.gauging().then(|| self.measured(&d, true).zip(self.measured(&d, false))).flatten() {
+            self.ruler(p, &h, true); self.ruler(p, &v, false); let c = self.to_scr(self.mouse);
+            self.label(p, &format!("{:.0} × {:.0} px   ±{}", (h.p[1] - h.p[0]).len(), (v.p[1] - v.p[0]).len(), settings::tolerance()), c.x + 70. * k, c.y + 14. * k, true);
         }
         p.pop();
     }
     /// Sürüklenen kesme şeridi: (dikey mi, baş, son). Yönü sürüklemenin uzun kenarı belirler.
     fn band(&self, d: &Doc) -> Option<(bool, f64, f64)> { let (o, p, c) = (self.down, self.last, d.canvas()); let x = (p.x - o.x).abs() > (p.y - o.y).abs(); let (a, b, lo, hi) = if x { (o.x, p.x, c.x, c.right()) } else { (o.y, p.y, c.y, c.bottom()) }; let (a, b) = (a.min(b).max(lo).round(), a.max(b).min(hi).round()); (b - a >= 1. && (b - a) * self.zoom > 3.).then_some((x, a, b)) }
     fn label(&self, p: &P, t: &str, cx: f64, y: f64, bg: bool) { let k = self.k; let f = text(t, Font::Ui, 12. * k, 400); let w = f.w + 14. * k; let lo = w / 2. + 4.; let cx = cx.clamp(lo, (self.vw - w / 2. - 4.).max(lo)); p.rr(r(cx - w / 2., y, w, f.h + 5. * k), 5. * k, if bg { TAG } else { TAG.alpha(150) }); p.text(&f, pt(cx - f.w / 2., y + 2.5 * k), WHITE); }
+    /// Cetvel aracı boşta: imlecin altında iki yönlü canlı ölçüm gösterilir.
+    fn gauging(&self) -> bool { self.tool == Kind::Ruler && self.drag == Drag::None && self.edit.is_none() }
+    fn ruler(&self, p: &P, m: &Ann, hz: bool) {
+        let k = self.k; let (a, b) = (self.to_scr(m.p[0]), self.to_scr(m.p[1])); let n = if hz { pt(0., 7. * k) } else { pt(7. * k, 0.) };
+        for (c, w) in [(INK, 4. * k), (LIME, 2. * k)] { p.line(a, b, c, w, Pen::Flat); p.line(a - n, a + n, c, w, Pen::Flat); p.line(b - n, b + n, c, w, Pen::Flat); }
+    }
     fn measured(&self, d: &Doc, hz: bool) -> Option<Ann> {
-        let (x, y) = (self.mouse.x.trunc() as i32, self.mouse.y.trunc() as i32); if x < 0 || y < 0 || x >= d.raster.w || y >= d.raster.h { return None; } let (a, b) = pixels::measure(&d.raster, x, y, hz, self.tol); let (a, b) = (a as f64, b as f64); let s = style(Kind::Ruler);
+        let (x, y) = (self.mouse.x.trunc() as i32, self.mouse.y.trunc() as i32); if x < 0 || y < 0 || x >= d.raster.w || y >= d.raster.h { return None; } let (a, b) = pixels::measure(&d.raster, x, y, hz, settings::tolerance()); let (a, b) = (a as f64, b as f64); let s = style(Kind::Ruler);
         let mut m = Ann::new(Kind::Ruler); m.color = color_of(&s); m.size = s.size; m.p = if hz { vec![pt(a, y as f64 + 0.5), pt(b, y as f64 + 0.5)] } else { vec![pt(x as f64 + 0.5, a), pt(x as f64 + 0.5, b)] }; Some(m)
     }
 
@@ -126,7 +135,7 @@ impl Canvas {
             Drag::Move => { let mut d = dr.borrow_mut(); let Some(id) = self.selected else { return false }; if !self.moved && (p - self.down).len() * self.zoom < 4. { return true; } let mut v = v;
                 if !self.moved { if self.dup { if let Some(mut c) = d.get(id).map(Ann::dup) { if c.kind == Kind::Counter { c.number = next_number(&d); } self.selected = Some(c.id); d.items.push(c); } } v = p - self.down; } self.moved = true; if let Some(a) = self.selected.and_then(|s| d.get_mut(s)) { a.shift(v); } self.last = p; }
             Drag::Handle => { let mut d = dr.borrow_mut(); if let Some(a) = self.selected.and_then(|s| d.get_mut(s)) { render::drag_handle(a, self.handle, p, sh); self.moved = true; } }
-            Drag::None => { self.cur = self.hover_cursor(p); return self.measure.is_some(); }
+            Drag::None => { self.cur = self.hover_cursor(p); return self.measure.is_some() || self.gauging(); }
         } true
     }
     fn hover_cursor(&self, p: Pt) -> PCWSTR {
@@ -144,11 +153,16 @@ impl Canvas {
                 let s = self.mq0; let f = pixels::auto_adjust(&d.raster, s.ir()).rf(); let (mut x0, mut y0, mut x1, mut y1) = (s.x, s.y, s.right(), s.bottom()); let h = self.handle; if matches!(h, 0 | 6 | 7) { x0 = f.x } if matches!(h, 2..=4) { x1 = f.right() } if matches!(h, 0..=2) { y0 = f.y } if matches!(h, 4..=6) { y1 = f.bottom() } if x1 > x0 && y1 > y0 { self.set_mq(Some(r(x0, y0, x1 - x0, y1 - y0))); }
             }
             Drag::MoveMarquee if !self.moved => self.set_mq(None), Drag::SizeMarquee => if self.marquee.is_some_and(|z| z.w < 1. || z.h < 1.) { self.set_mq(None) },
-            Drag::Create => if let Some(id) = self.made.take() { let k = d.get(id).map(|a| a.kind); if matches!(k, Some(Kind::Counter | Kind::Pen)) || self.moved { expand(&mut d, id); } else { d.items.retain(|a| a.id != id); d.drop_checkpoint(); self.selected = top(&d, self.to_img(s), 4. / self.zoom).map(|t| t.0); } },
+            Drag::Create => if let Some(id) = self.made.take() { let k = d.get(id).map(|a| a.kind); if matches!(k, Some(Kind::Counter | Kind::Pen)) || self.moved { expand(&mut d, id); } else {
+                d.items.retain(|a| a.id != id); self.selected = top(&d, self.to_img(s), 4. / self.zoom).map(|t| t.0);
+                // Cetvelle boş yere tek tık: canlı görünen iki ölçü resme eklenir (tek geri alma adımı)
+                let both: Vec<Ann> = if k == Some(Kind::Ruler) && self.selected.is_none() { [true, false].iter().filter_map(|&hz| self.measured(&d, hz)).collect() } else { vec![] };
+                if both.is_empty() { d.drop_checkpoint(); } else { d.items.extend(both); }
+            } },
             Drag::Move | Drag::Handle => if !self.moved { d.drop_checkpoint(); } else if let Some(s) = self.selected { expand(&mut d, s); }, _ => {}
         }
     }
-    pub fn wheel(&mut self, dl: f64, at: Pt) { if self.measure.is_some() { self.tol = (self.tol + if dl > 0. { 3 } else { -3 }).clamp(0, 120); } else if shift() { self.off.x += dl * 0.6; self.fitted = false; } else { self.zoom_at(1.2f64.powf(dl / 120.), Some(at)); } }
+    pub fn wheel(&mut self, dl: f64, at: Pt) { if self.measure.is_some() || self.tool == Kind::Ruler && shift() { settings::step_tolerance(dl > 0.); settings::save(); } else if shift() { self.off.x += dl * 0.6; self.fitted = false; } else { self.zoom_at(1.2f64.powf(dl / 120.), Some(at)); } }
 
     // ---- Metin düzenleme ----
     fn begin_text(&mut self, d: &mut Doc, a: Ann, new: bool) { self.drag = Drag::None; if !new { d.checkpoint(None); } self.selected = Some(a.id); let mut e = Edit::new(&a.text); e.multi = true; e.all(); self.edit = Some(Editing { a, new, e }); }

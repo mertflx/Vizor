@@ -34,9 +34,13 @@ pub struct Settings {
     pub auto_save: bool,
     pub hide_after_export: bool,
     pub show_toasts: bool,
+    pub toast_position: String, // top-left | top | top-right | bottom-left | bottom | bottom-right
+    pub toast_seconds: i32,     // 0 = otomatik (kısa bildirim 2,2 sn, ayrıntılı 6 sn)
     pub theme: String,        // system | light | dark
     pub lens: bool,
     pub expand_canvas: bool,
+    /// Ölçümde "aynı renk" sayılan en büyük kanal farkı (0 = birebir aynı).
+    pub measure_tolerance: i32,
     // Kaydetme
     pub folder: String,
     pub format: String,       // png | jpg | auto
@@ -65,7 +69,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             after_area: "editor".into(), esc_action: "close".into(), auto_copy: false, auto_save: false,
-            hide_after_export: true, show_toasts: true, theme: "system".into(), lens: false, expand_canvas: true,
+            hide_after_export: true, show_toasts: true, toast_position: "bottom".into(), toast_seconds: 0, theme: "system".into(), lens: false, expand_canvas: true, measure_tolerance: 12,
             folder: pictures("Vizor"), format: "png".into(), template: "Ekran %Y-%m-%d %H.%M.%S".into(),
             ocr_language: String::new(), ocr_join_lines: false, search_engine: "google".into(), ai_service: "chatgpt".into(), color_format: "hex".into(),
             max_scroll_height: 20000, hotkeys: BTreeMap::new(), hotkeys2: BTreeMap::new(), tools: BTreeMap::new(), custom_colors: Vec::new(),
@@ -88,8 +92,12 @@ impl Settings {
     pub fn to_json(&self) -> String { serde_json::to_string_pretty(self).unwrap_or_default() }
 }
 
+/// Ölçüm toleransını tekerlek yönünde bir adım değiştirir.
+pub fn step_tolerance(up: bool) { with(|s| s.measure_tolerance = (s.measure_tolerance + if up { 3 } else { -3 }).clamp(0, 120)); }
+pub fn tolerance() -> i32 { with(|s| s.measure_tolerance.clamp(0, 120)) }
+
 /// Kısayol atanabilen komutlar: (ad, Türkçe etiket, varsayılan).
-pub const COMMANDS: [(&str, &str, &str); 14] = [
+pub const COMMANDS: [(&str, &str, &str); 15] = [
     ("full", "Tam ekran", "Ctrl+Shift+1"),
     ("area", "Alan seç", "Ctrl+Shift+2"),
     ("ocr", "Metin / QR tanı", "Ctrl+Shift+3"),
@@ -104,6 +112,7 @@ pub const COMMANDS: [(&str, &str, &str); 14] = [
     ("clipboard", "Panodan yükle", ""),
     ("reopen", "Düzenleyiciyi aç", ""),
     ("history", "Geçmişi aç", ""),
+    ("measure", "Ekranda piksel ölç", "Ctrl+Shift+6"),
 ];
 
 fn known_folder(id: &GUID, env: &str) -> PathBuf {
