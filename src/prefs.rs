@@ -27,7 +27,7 @@ struct Prefs {
     ui: Ui, tab: usize, focus: Id, order: Vec<Id>, view: R,
     off: [f64; 5], ext: [(R, f64); 5], grab: Option<f64>, drag: Id,
     f: [Edit; 3], sx: [f64; 3], // kaydırma yüksekliği, klasör, dosya adı
-    rec: Option<usize>, need_mod: bool, errs: u32, auto: bool, langs: Option<Vec<(String, String)>>,
+    rec: Option<usize>, need_mod: Option<String>, errs: u32, auto: bool, langs: Option<Vec<(String, String)>>,
     menu: Option<Rc<Core>>, skip: Id,
 }
 
@@ -80,7 +80,7 @@ fn hotkey(id: &str, slot: usize) -> String { settings::with(|s| s.hotkey(id, slo
 impl Prefs {
     fn new() -> Prefs {
         let s = settings::cur(); let mut max = Edit::new(&s.max_scroll_height.to_string()); max.max = 5; let mut folder = Edit::new(&s.folder); folder.ro = true; folder.c = 0; folder.a = 0;
-        Prefs { ui: Ui::default(), tab: 0, focus: 0, order: vec![], view: R::default(), off: [0.; 5], ext: Default::default(), grab: None, drag: 0, f: [max, folder, Edit::new(&s.template)], sx: [0.; 3], rec: None, need_mod: false, errs: app::hotkey_errors(), auto: app::autostart(), langs: None, menu: None, skip: 0 }
+        Prefs { ui: Ui::default(), tab: 0, focus: 0, order: vec![], view: R::default(), off: [0.; 5], ext: Default::default(), grab: None, drag: 0, f: [max, folder, Edit::new(&s.template)], sx: [0.; 3], rec: None, need_mod: None, errs: app::hotkey_errors(), auto: app::autostart(), langs: None, menu: None, skip: 0 }
     }
     fn hit(&mut self, id: Id, q: R, tip: &str, cur: PCWSTR) { if let Some(v) = q.intersect(self.view).filter(|v| v.w > 0. && v.h > 0.) { self.ui.hit(id, v, tip, cur); } }
     fn state(&self, id: Id) -> (bool, bool) { (self.ui.hover == id, self.ui.hover == id && self.ui.press == id) }
@@ -179,7 +179,7 @@ impl Prefs {
                 let name = text(if n == 0 { label } else { "" }, Font::Ui, 13., 400).trim(right - 28. - 276., 1e4); let nh = if n == 0 { name.h } else { 0. }; let th_ = nh + if warn { 15. } else { 0. };
                 p.text(&name, pt(28., m - th_ / 2.), col.text);
                 if warn { p.text(&text("Başka bir uygulama kullanıyor", Font::Ui, 11.5, 400), pt(28., m - th_ / 2. + nh), WARN); }
-                let s = if rec { if self.need_mod { "Ctrl, Alt, Shift veya Win ekleyin" } else { "Tuşlara basın…" } } else if key.is_empty() { "Atanmadı" } else { &key };
+                let need; let s = if rec { if let Some(n) = &self.need_mod { need = format!("{n} geldi, Ctrl/Alt/Win ekleyin"); &need } else { "Tuşlara basın…" } } else if key.is_empty() { "Atanmadı" } else { &key };
                 let t = text(s, Font::Ui, 13., 400).trim(192., 1e4); self.button(p, [KEY, KEY2][n] + i as Id, r(right - 242., m - 15., 210., 30.), &t, rec);
                 let plus = n == 0 && !key.is_empty() && hotkey(id, 1).is_empty() && self.rec != Some(row + SLOT); let k = p.view().0; let mut small = |id: Id, x: f64, tip: &str| { let q = sn(k, r(x, m - 14., 28., 28.)); let (hv, d) = self.state(id); if d { p.rr(q, 7., col.line); } else if hv { p.rr(q, 7., col.hover); } self.hit(id, q, tip, IDC_ARROW); (q, hv) };
                 let (q, _) = small([CLEARKEY, CLEAR2][n] + i as Id, right - 28., "Kısayolu kaldır"); p.icon(icons::icon("close"), q.tl() + pt(3.5, 3.5), 21., col.text);
@@ -262,15 +262,15 @@ impl Prefs {
     fn start_rec(&mut self, c: &Core, i: usize) {
         if self.rec == Some(i) { self.stop_rec(); return; }
         if self.rec.is_none() { app::suspend_hotkeys(true); }
-        self.rec = Some(i); self.need_mod = false; self.set_focus(Some(c), 0);
+        self.rec = Some(i); self.need_mod = None; self.set_focus(Some(c), 0);
     }
-    fn stop_rec(&mut self) { if self.rec.take().is_none() { return; } self.need_mod = false; app::suspend_hotkeys(false); self.errs = app::reload_hotkeys(); }
+    fn stop_rec(&mut self) { if self.rec.take().is_none() { return; } self.need_mod = None; app::suspend_hotkeys(false); self.errs = app::reload_hotkeys(); }
     /// Ayar değişti: kaydet ve kısayolları yeniden kaydet.
     fn keys_changed(&mut self) { settings::save(); self.errs = app::reload_hotkeys(); }
     fn assign(&mut self, i: usize, vk: u16) {
         let win = win::key_down(0x5B) || win::key_down(0x5C);
         let mods = [(win::ctrl(), "Ctrl"), (win::alt(), "Alt"), (win::shift(), "Shift"), (win, "Win")];
-        if !mods.iter().any(|m| m.0) && !settings::solo_key(vk as u32) { self.need_mod = true; return; }
+        if !mods.iter().any(|m| m.0) && !settings::solo_key(vk as u32) { self.need_mod = Some(settings::key_name(vk as u32).unwrap_or_else(|| format!("Tuş {vk}"))); return; }
         let Some(name) = settings::key_name(vk as u32) else { return };
         let combo = mods.iter().filter(|m| m.0).map(|m| m.1).chain([name.as_str()]).collect::<Vec<_>>().join("+");
         settings::with(|s| s.set_hotkey(COMMANDS[i % SLOT].0, i / SLOT, &combo));

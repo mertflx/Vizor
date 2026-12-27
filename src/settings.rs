@@ -194,7 +194,7 @@ const KEYS: &[(&str, u32)] = &[
     ("Cancel", 3), ("Back", 8), ("Tab", 9), ("Clear", 12), ("Return", 13), ("Enter", 13), ("Pause", 19), ("Capital", 20), ("CapsLock", 20),
     ("KanaMode", 21), ("HangulMode", 21), ("JunjaMode", 23), ("FinalMode", 24), ("HanjaMode", 25), ("KanjiMode", 25), ("Escape", 27),
     ("ImeConvert", 28), ("ImeNonConvert", 29), ("ImeAccept", 30), ("ImeModeChange", 31), ("Space", 32), ("PageUp", 33), ("Prior", 33),
-    ("Next", 34), ("PageDown", 34), ("End", 35), ("Home", 36), ("Left", 37), ("Up", 38), ("Right", 39), ("Down", 40), ("Select", 41),
+    ("PageDown", 34), ("Next", 34), ("End", 35), ("Home", 36), ("Left", 37), ("Up", 38), ("Right", 39), ("Down", 40), ("Select", 41),
     ("Print", 42), ("Execute", 43), ("Snapshot", 44), ("PrintScreen", 44), ("Insert", 45), ("Delete", 46), ("Help", 47),
     ("LWin", 91), ("RWin", 92), ("Apps", 93), ("Sleep", 95), ("Multiply", 106), ("Add", 107), ("Separator", 108), ("Subtract", 109),
     ("Decimal", 110), ("Divide", 111), ("NumLock", 144), ("Scroll", 145), ("LeftShift", 160), ("RightShift", 161), ("LeftCtrl", 162),
@@ -203,7 +203,7 @@ const KEYS: &[(&str, u32)] = &[
     ("VolumeUp", 175), ("MediaNextTrack", 176), ("MediaPreviousTrack", 177), ("MediaStop", 178), ("MediaPlayPause", 179), ("LaunchMail", 180),
     ("SelectMedia", 181), ("LaunchApplication1", 182), ("LaunchApplication2", 183), ("Oem1", 186), ("OemSemicolon", 186), ("OemPlus", 187),
     ("OemComma", 188), ("OemMinus", 189), ("OemPeriod", 190), ("OemQuestion", 191), ("Oem2", 191), ("Oem3", 192), ("OemTilde", 192),
-    ("AbntC1", 193), ("AbntC2", 194), ("OemOpenBrackets", 219), ("Oem4", 219), ("Oem5", 220), ("OemPipe", 220), ("Oem6", 221),
+    ("AbntC1", 193), ("AbntC2", 194), ("NumPadComma", 194), ("OemOpenBrackets", 219), ("Oem4", 219), ("Oem5", 220), ("OemPipe", 220), ("Oem6", 221),
     ("OemCloseBrackets", 221), ("OemQuotes", 222), ("Oem7", 222), ("Oem8", 223), ("OemBackslash", 226), ("Oem102", 226), ("ImeProcessed", 229),
     ("OemAttn", 240), ("DbeAlphanumeric", 240), ("OemFinish", 241), ("DbeKatakana", 241), ("OemCopy", 242), ("DbeHiragana", 242),
     ("DbeSbcsChar", 243), ("OemAuto", 243), ("OemEnlw", 244), ("DbeDbcsChar", 244), ("OemBackTab", 245), ("DbeRoman", 245),
@@ -240,8 +240,10 @@ pub fn parse_hotkey(s: &str) -> Option<(u32, u32)> {
     (vk != 0).then_some((mods, vk))
 }
 
-/// Tek başına kısayol olabilen, yazı yazmayan tuşlar: Pause, Print Screen, F1–F24, Scroll Lock, tarayıcı, ses, medya ve uygulama tuşları.
-pub fn solo_key(vk: u32) -> bool { matches!(vk, 0x13 | 0x2C | 0x70..=0x87 | 0x91 | 0xA6..=0xB7) }
+/// Tek başına kısayol olabilen, yazı yazmayan tuşlar: Pause, Page Up/Down, End, Home, Print Screen, Insert, menü tuşu, F1–F24, Scroll Lock, tarayıcı, ses, medya ve uygulama tuşları.
+pub fn solo_key(vk: u32) -> bool { matches!(vk, 0x13 | 0x21..=0x24 | 0x2C | 0x2D | 0x5D | 0x70..=0x87 | 0x91 | 0xA6..=0xB7) ||
+    // Brezilya klavyesinin ek tuşları (0xC2: sayısal takım virgülü). Klavye programları boş tuşu bunlara çevirir; etkin düzende yazı yazmıyorsa serbesttir.
+    matches!(vk, 0xC1 | 0xC2) && unsafe { windows::Win32::UI::Input::KeyboardAndMouse::MapVirtualKeyW(vk, windows::Win32::UI::Input::KeyboardAndMouse::MAPVK_VK_TO_CHAR) } == 0 }
 
 /// Sanal tuş kodunun ayar dosyasındaki adı.
 pub fn key_name(vk: u32) -> Option<String> {
@@ -250,6 +252,7 @@ pub fn key_name(vk: u32) -> Option<String> {
         96..=105 => format!("NumPad{}", vk - 96),
         112..=135 => format!("F{}", vk - 111),
         44 => "PrintScreen".into(),
+        0xC2 => "NumPadComma".into(),
         16 => "LeftShift".into(),
         17 => "LeftCtrl".into(),
         18 => "LeftAlt".into(),

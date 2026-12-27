@@ -64,7 +64,7 @@ The people and figures in the images are samples.
 | `Win+Shift+Y` | Ask AI |
 | `Ctrl+Shift+6` | Measure pixels on screen: how far the colour under the cursor runs in all four directions; `Shift`+wheel changes the colour tolerance, a click copies the size. The ruler in the editor (`U`) works the same way |
 
-To add a second shortcut to a command, press **+** on its row in Settings. F1–F24, Pause, Print Screen, Scroll Lock and media keys also work alone, so a spare key you remapped to F15, for example, can be a shortcut.
+To add a second shortcut to a command, press **+** on its row in Settings. F1–F24, Insert, Home, End, Page Up/Down, Pause, Print Screen, Scroll Lock and media keys also work alone, so a spare key you remapped to F15, for example, can be a shortcut.
 
 <details><summary>While selecting and in the editor</summary>
 

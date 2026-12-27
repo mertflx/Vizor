@@ -62,7 +62,7 @@ Görsellerdeki kişiler ve rakamlar örnektir.
 | `Win+Shift+Y` | Yapay zekaya sor |
 | `Ctrl+Shift+6` | Ekranda piksel ölç: imlecin altındaki renk dört yönde kaç piksel sürüyor; `Shift`+tekerlek renk toleransını değiştirir, tık ölçüyü kopyalar. Düzenleyicideki cetvel (`U`) de aynı şekilde çalışır |
 
-Bir işe ikinci kısayol eklemek için Ayarlar'da satırındaki **+** düğmesine bas. F1–F24, Pause, Print Screen, Scroll Lock ve medya tuşları tek başına da atanır; örneğin kullanmadığın bir tuşu F15 yapıp kısayol olarak kullanabilirsin.
+Bir işe ikinci kısayol eklemek için Ayarlar'da satırındaki **+** düğmesine bas. F1–F24, Insert, Home, End, Page Up/Down, Pause, Print Screen, Scroll Lock ve medya tuşları tek başına da atanır; örneğin kullanmadığın bir tuşu F15 yapıp kısayol olarak kullanabilirsin.
 
 <details><summary>Seçerken ve düzenleyicide</summary>
 
