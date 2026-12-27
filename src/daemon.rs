@@ -1,11 +1,11 @@
 //! Sürekli açık kalan küçük süreç: yalnız kısayolları ve tepsi simgesini tutar. Çizim ve görüntü işleri için kısa ömürlü işçi başlatır.
-use crate::{app, session, settings, win::{hs, inst, reg_class}};
+use crate::{app, session, settings, update, win::{hs, inst, reg_class}};
 use std::{cell::RefCell, os::windows::process::CommandExt, process::{Child, Command}, time::{Duration, Instant}};
 use windows::core::*;
 use windows::Win32::{Foundation::*, System::{DataExchange::COPYDATASTRUCT, ProcessStatus::EmptyWorkingSet, Threading::GetCurrentProcess}, UI::{HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*}};
 
-pub const RELOAD: u32 = WM_APP + 10; pub const ERRORS: u32 = WM_APP + 11; pub const SUSPEND: u32 = WM_APP + 12; pub const SWEEP: u32 = WM_APP + 13; const TRAY: u32 = WM_APP + 1;
-const T_CLICK: usize = 1; const T_SWEEP: usize = 2; const T_RETRY: usize = 3; const T_TRIM: usize = 4;
+pub const RELOAD: u32 = WM_APP + 10; pub const ERRORS: u32 = WM_APP + 11; pub const SUSPEND: u32 = WM_APP + 12; pub const SWEEP: u32 = WM_APP + 13; pub const RENEW: u32 = WM_APP + 14; const TRAY: u32 = WM_APP + 1;
+const T_CLICK: usize = 1; const T_SWEEP: usize = 2; const T_RETRY: usize = 3; const T_TRIM: usize = 4; const T_UPDATE: usize = 5;
 #[derive(Default)] struct D { child: Option<(Child, Instant)>, errors: u32, queue: Vec<String>, taskbar: u32 }
 thread_local! { static ST: RefCell<D> = Default::default(); }
 
@@ -41,21 +41,24 @@ unsafe extern "system" fn wp(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match m {
         WM_HOTKEY => { if let Some(c) = settings::COMMANDS.get(w.0.wrapping_sub(100) % 20) { go(h, c.0); } } WM_COPYDATA => { if let Some(s) = text_of(l) { ST.with_borrow_mut(|d| d.queue.push(s)); SetTimer(Some(h), T_RETRY, 1, None); } return LRESULT(1); }
         TRAY => match l.0 as u32 { WM_LBUTTONUP => { SetTimer(Some(h), T_CLICK, 220, None); } WM_RBUTTONUP => go(h, "tray"), _ => {} },
-        WM_TIMER => { let _ = KillTimer(Some(h), w.0); match w.0 { T_CLICK => go(h, "area"), T_SWEEP => sweep(), T_TRIM => { ST.with_borrow_mut(|d| if d.child.as_mut().is_some_and(|c| !matches!(c.0.try_wait(), Ok(None))) { d.child = None; }); let _ = EmptyWorkingSet(GetCurrentProcess()); } T_RETRY => for c in ST.with_borrow_mut(|d| std::mem::take(&mut d.queue)) { go(h, &c); }, _ => {} } }
+        WM_TIMER => { let _ = KillTimer(Some(h), w.0); match w.0 { T_CLICK => go(h, "area"), T_SWEEP => sweep(), T_UPDATE => { update::clean_old(); if update::due() { go(h, "autoupdate"); } else { SetTimer(Some(h), T_TRIM, 3000, None); } SetTimer(Some(h), T_UPDATE, 3_600_000, None); } T_TRIM => { ST.with_borrow_mut(|d| if d.child.as_mut().is_some_and(|c| !matches!(c.0.try_wait(), Ok(None))) { d.child = None; }); let _ = EmptyWorkingSet(GetCurrentProcess()); } T_RETRY => for c in ST.with_borrow_mut(|d| std::mem::take(&mut d.queue)) { go(h, &c); }, _ => {} } }
         RELOAD => { settings::load(); hotkeys(h, true); return LRESULT(ST.with_borrow(|d| d.errors) as isize); } ERRORS => return LRESULT(ST.with_borrow(|d| d.errors) as isize), SUSPEND => hotkeys(h, w.0 == 0), SWEEP => { SetTimer(Some(h), T_SWEEP, 60_000, None); }
+        // İşçi exe'yi yenisiyle değiştirdi: aynı yoldan yenisi açılır, oturum silinmeden yer bırakılır
+        RENEW => if Command::new(std::env::current_exe().unwrap_or_default()).arg("--yenilendi").spawn().is_ok() { tray(NIM_DELETE); hotkeys(h, false); PostQuitMessage(0); },
         WM_CLOSE | WM_ENDSESSION if m == WM_CLOSE || w.0 != 0 => { tray(NIM_DELETE); hotkeys(h, false); if let Some(w) = worker() { let mut r = 0usize; SendMessageTimeoutW(w, WM_CLOSE, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 2000, Some(&mut r)); } session::wipe(); sweep(); PostQuitMessage(0); } WM_QUERYENDSESSION => return LRESULT(1),
         _ => { if m != 0 && m == ST.with_borrow(|d| d.taskbar) { tray(NIM_ADD); return LRESULT(0); } return DefWindowProcW(h, m, w, l); }
     } LRESULT(0)
 } }
 /// `cmd`: başlangıç komutu; boşsa karşılama bildirimi, "-" ise sessiz.
 pub fn run(cmd: &str) {
+    let renewed = cmd == "yenilendi"; if renewed { for _ in 0..100 { if find().is_none() { break; } std::thread::sleep(Duration::from_millis(50)); } }
     if let Some(h) = find() { unsafe { let mut p = 0; GetWindowThreadProcessId(h, Some(&mut p)); let _ = AllowSetForegroundWindow(p); } if cmd != "-" { send_text(h, if cmd.is_empty() { "reopen" } else { cmd }); } return; }
-    session::wipe(); sweep(); reg_class(w!("Vizor.Bekci"), Some(wp), Default::default());
+    if !renewed { session::wipe(); } sweep(); update::clean_new(); reg_class(w!("Vizor.Bekci"), Some(wp), Default::default());
     unsafe {
         // Tepsi "TaskbarCreated" yayınını yalnız üst düzey pencereler alır; komutlar için ileti penceresi ayrı durur
         let top = CreateWindowExW(WS_EX_TOOLWINDOW, w!("Vizor.Bekci"), &hs("Vizor"), WS_POPUP, 0, 0, 0, 0, None, None, Some(inst()), None); let Ok(h) = CreateWindowExW(Default::default(), w!("Vizor.Bekci"), None, Default::default(), 0, 0, 0, 0, Some(HWND_MESSAGE), None, Some(inst()), None) else { return };
         MAIN.set(h.0 as isize); ST.with_borrow_mut(|d| d.taskbar = RegisterWindowMessageW(w!("TaskbarCreated"))); let _ = top; hotkeys(h, true); tray(NIM_ADD); if cmd.is_empty() { go(h, "hello"); } else if cmd != "-" { go(h, cmd); } if ST.with_borrow(|d| d.errors) != 0 && !cmd.is_empty() { go(h, "clash"); }
-        SetTimer(Some(h), T_TRIM, 3000, None); let mut m = MSG::default(); while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
+        SetTimer(Some(h), T_TRIM, 3000, None); SetTimer(Some(h), T_UPDATE, 60_000, None); let mut m = MSG::default(); while GetMessageW(&mut m, None, 0, 0).as_bool() { DispatchMessageW(&m); }
     }
 }
 thread_local! { static MAIN: std::cell::Cell<isize> = const { std::cell::Cell::new(0) }; }

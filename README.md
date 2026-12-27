@@ -91,13 +91,16 @@ Only a small watcher for the shortcuts and the tray icon stays in memory. Captur
 ## Privacy
 
 - Text recognition runs on your computer, with the engine built into Windows.
-- Visual search uploads the area you select to Google or Bing, and only when you use it. Ask AI uploads the picture to the service you choose. Vizor sends nothing else.
+- Visual search uploads the area you select to Google or Bing, and only when you use it. Ask AI uploads the picture to the service you choose.
+- Once a day Vizor asks GitHub for the latest version. GitHub sees your IP address when it does; no pictures or usage data are sent. You can turn this off in Settings > Genel (General). Vizor sends nothing else.
 - The last 12 captures are kept in a local folder so you can go back to them. They are deleted when Vizor quits and when it starts.
 - Permanent history is off by default. If you turn it on, captures stay on your computer only, for the time you choose, as they were before anything was hidden.
 
 ## Install
 
 Download `Vizor.exe` from [Releases](https://github.com/mertflx/Vizor/releases/latest), put it in a folder of your choice and run it. It lives next to the clock. It was developed and tested on 64-bit Windows 11.
+
+Vizor tells you when a new version is out. If you choose **Güncelle** (Update), it downloads the file, compares its checksum with the one on GitHub and renews itself once the open Vizor windows are closed. To check by hand: Settings > Hakkında (About). Version 1.5.1 and earlier don't have this; quit Vizor and replace the file yourself.
 
 The file isn't signed, so Windows may show a warning the first time.
 

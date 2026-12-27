@@ -1,6 +1,6 @@
 #![windows_subsystem = "windows"]
 #![allow(dead_code)]
-mod ai; mod app; mod canvas; mod daemon; mod doc; mod editor; mod geom; mod gfx; mod hdr; mod icons; mod library; mod ocr; mod output; mod overlay; mod pin; mod pixels; mod popups; mod prefs; mod redact; mod render; mod scroll; mod search; mod session; mod settings; mod stitch; mod test; mod theme; mod thumb; mod toast; mod ui; mod win;
+mod ai; mod app; mod canvas; mod daemon; mod doc; mod editor; mod geom; mod gfx; mod hdr; mod icons; mod library; mod ocr; mod output; mod overlay; mod pin; mod pixels; mod popups; mod prefs; mod redact; mod render; mod scroll; mod search; mod session; mod settings; mod stitch; mod test; mod theme; mod thumb; mod toast; mod ui; mod update; mod win;
 use std::io::Write;
 
 fn log(s: &str) { let mut p = std::path::PathBuf::from(std::env::var_os("APPDATA").unwrap_or_default()); p.push("Vizor"); let _ = std::fs::create_dir_all(&p); let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() }; if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p.join("hata.log")) { let _ = writeln!(f, "{}\n{s}\n", settings::file_name("%Y-%m-%d %H.%M.%S", t)); } }

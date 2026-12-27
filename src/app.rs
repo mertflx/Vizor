@@ -1,5 +1,5 @@
 //! İşçi süreç: yakalama komutları, düzenleyici geçmişi, bildirimli eylemler. Görünen pencere kalmayınca oturumu diske bırakıp kapanır.
-use crate::{ai, canvas::DocRef, daemon, doc::Doc, editor, geom::*, ocr, output, overlay::{self, Mode}, scroll, session, settings, toast, ui::{menu, mi, sep, Mi}, win::*};
+use crate::{ai, canvas::DocRef, daemon, doc::Doc, editor, geom::*, ocr, output, overlay::{self, Mode}, scroll, session, settings, toast, update, ui::{menu, mi, sep, Mi}, win::*};
 use std::{cell::{Cell, RefCell}, path::Path, rc::Rc};
 use windows::core::*;
 use windows::Win32::{Foundation::*, System::{DataExchange::COPYDATASTRUCT, Registry::*, Threading::*}, UI::WindowsAndMessaging::*};
@@ -13,7 +13,7 @@ const RUN_KEY: PCWSTR = w!("Software\\Microsoft\\Windows\\CurrentVersion\\Run");
 /// `Vizor.exe --is <komut>`: komutu çalıştırır, işi bitince kapanır.
 pub fn worker(cmd: &str) {
     unsafe extern "system" fn wp(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT { unsafe { match m {
-        WM_COPYDATA => { if let Some(s) = daemon::text_of(l) { defer(move || command(&s)); } LRESULT(1) } WM_CLOSE => { GONE.set(true); session::wipe(); PostQuitMessage(0); LRESULT(0) } _ => DefWindowProcW(h, m, w, l),
+        WM_COPYDATA => { if let Some(s) = daemon::text_of(l) { defer(move || command(&s)); } LRESULT(1) } WM_CLOSE => { GONE.set(true); update::apply_on_quit(); session::wipe(); PostQuitMessage(0); LRESULT(0) } _ => DefWindowProcW(h, m, w, l),
     } } }
     unsafe { let _ = windows::Win32::System::Ole::OleInitialize(None); } reg_class(w!("Vizor.Is"), Some(wp), Default::default()); let h = unsafe { CreateWindowExW(Default::default(), w!("Vizor.Is"), None, Default::default(), 0, 0, 0, 0, Some(HWND_MESSAGE), None, Some(inst()), None) }.ok(); A.with_borrow_mut(|a| a.win = h);
     seed_ids(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64)); let c = cmd.to_string(); defer(move || command(&c)); crate::win::run();
@@ -24,16 +24,17 @@ fn session() {
     let lock = unsafe { CreateMutexW(None, false, w!("Local\\Vizor.Oturum")) }.ok(); if let Some(l) = lock { unsafe { WaitForSingleObject(l, 5000); } } let ix = session::index(); editor::clip_set(ix.clip); A.with_borrow_mut(|a| { a.lock = lock; a.area = a.area.or(ix.area); let new = std::mem::take(&mut a.hist); a.cur = if new.is_empty() { ix.cur } else { (ix.docs.len() + new.len()) as i32 - 1 }; a.hist = ix.docs.iter().map(|&id| Slot { id, doc: None, saved: true }).collect(); a.hist.extend(new); });
 }
 pub fn check_exit() {
-    if KEEP.get() || GONE.get() || BUSY.get() || any_visible() || pending() { return; } GONE.set(true);
+    if KEEP.get() || GONE.get() || BUSY.get() || any_visible() || pending() { return; } let renewed = update::apply(); if renewed == Some(false) { return; } GONE.set(true);
     // Önce pencere kapanır: bundan sonra gelen komut yeni bir işçiye gider
     if let Some(h) = A.with_borrow_mut(|a| a.win.take()) { unsafe { let _ = DestroyWindow(h); } } editor::with(|e, _| e.cv.end_text(true)); let (loaded, slots) = A.with_borrow_mut(|a| (a.loaded, std::mem::take(&mut a.hist)));
-    if loaded { for s in &slots { if let Some(d) = &s.doc { if !s.saved { session::save_doc(s.id, &d.borrow()); } } } let ix = A.with_borrow(|a| session::Index { docs: slots.iter().map(|s| s.id).collect(), cur: a.cur, clip: editor::clip_get(), area: a.area }); session::save_index(&ix); session::sweep(&ix); } unsafe { PostQuitMessage(0); }
+    if loaded { for s in &slots { if let Some(d) = &s.doc { if !s.saved { session::save_doc(s.id, &d.borrow()); } } } let ix = A.with_borrow(|a| session::Index { docs: slots.iter().map(|s| s.id).collect(), cur: a.cur, clip: editor::clip_get(), area: a.area }); session::save_index(&ix); session::sweep(&ix); } if renewed.is_some() { update::renew(); } unsafe { PostQuitMessage(0); }
 }
-fn command(s: &str) { if let Some(f) = s.strip_prefix("open:") { open_file(Path::new(f)) } else if s == "tray" { tray_menu() } else if s == "hello" { hello() } else if s == "clash" { clash() } else { run(s) } }
+fn command(s: &str) { if let Some(f) = s.strip_prefix("open:") { open_file(Path::new(f)) } else if s == "tray" { tray_menu() } else if s == "hello" { hello() } else if s == "clash" { clash() } else if s == "autoupdate" { update::auto() } else if s == "yenilendi" { update::welcome() } else { run(s) } }
 fn hello() { let h = |i: &str| settings::with(|s| s.hotkeys.get(i).cloned().unwrap_or_default()); toast::show("Vizor çalışıyor", &format!("Alan seç: {}   •   Tam ekran: {}\nTüm komutlar saatin yanındaki simgede.", h("area"), h("full")), vec![]); if hotkey_errors() != 0 { clash(); } }
 fn clash() { let m = hotkey_errors(); if m == 0 { return; } let l: Vec<_> = settings::COMMANDS.iter().enumerate().filter(|(i, _)| (m | m >> 16) >> i & 1 == 1).map(|(_, c)| c.1).collect(); toast::show("Bazı kısayollar kullanımda", &format!("{} kısayolunu başka bir uygulama kullanıyor.", l.join(", ")), vec![("Ayarlar".into(), Rc::new(crate::prefs::open))]); }
 
 // ---- Komutlar ----
+pub fn busy() -> bool { BUSY.get() }
 pub fn run(id: &str) { let id = id.to_string(); defer(move || { if BUSY.get() { return; } exec(&id); BUSY.set(false); }); }
 /// Menü ya da tepsi kapanıp görüntüye girmesin.
 fn later(id: &'static str) { after(220, move || run(id)); }
@@ -130,7 +131,8 @@ pub fn set_autostart(on: bool) { unsafe { if on { let s: Vec<u16> = format!("\"{
 fn tray_menu() {
     let k = |i: &str| settings::with(|s| s.hotkeys.get(i).cloned().unwrap_or_default()); let m = |t: &str, ic: &'static str, id: &'static str| -> Mi { mi(t, ic, &k(id), move || later(id)) }; let (x, y) = cursor();
     let more = mi("Diğer", "more", "", || {}).sub(vec![m("Son alanı tekrarla", "", "repeat"), m("Etkin pencereyi yakala", "", "activewindow"), m("Pencere seç", "", "window"), m("3 sn gecikmeli yakala", "", "delayed"), m("Elle kaydırmalı yakala", "", "scrollmanual"), sep(), mi("Dosya aç…", "", "", open_dialog), m("Panodan yükle", "paste", "clipboard")]);
-    menu(vec![m("Düzenleyiciyi aç", "edit", "reopen"), sep(), m("Tam ekran yakala", "max", "full"), m("Alan yakala", "crop", "area"), m("Kaydırmalı yakala", "save", "scroll"), m("Metin / QR tanı", "ocr", "ocr"), m("Görsel ara", "search", "search"), m("Ekranda piksel ölç", "Ruler", "measure"), m("Yapay zekaya sor", "ai", "ai"), more, sep(),
-        mi("Önceki görüntü", "undo", "", || history(if editor::get().is_some_and(|e| e.c.visible()) { -1 } else { 0 })), m("Geçmiş", "history", "history"), mi("Ayarlar", "gear", "", crate::prefs::open), mi("Çıkış", "close", "", || run("quit"))], ir(x, y, 0, 0), None);
+    let mut v = vec![m("Düzenleyiciyi aç", "edit", "reopen"), sep(), m("Tam ekran yakala", "max", "full"), m("Alan yakala", "crop", "area"), m("Kaydırmalı yakala", "save", "scroll"), m("Metin / QR tanı", "ocr", "ocr"), m("Görsel ara", "search", "search"), m("Ekranda piksel ölç", "Ruler", "measure"), m("Yapay zekaya sor", "ai", "ai"), more, sep(),
+        mi("Önceki görüntü", "undo", "", || history(if editor::get().is_some_and(|e| e.c.visible()) { -1 } else { 0 })), m("Geçmiş", "history", "history"), mi("Ayarlar", "gear", "", crate::prefs::open), mi("Çıkış", "close", "", || run("quit"))];
+    if let Some(n) = update::available() { v.splice(0..0, [mi(&format!("Vizor {} sürümüne güncelle", update::name(n)), "", "", update::install), sep()]); } menu(v, ir(x, y, 0, 0), None);
 }
 pub fn data(s: &str) -> (Vec<u16>, COPYDATASTRUCT) { let v: Vec<u16> = s.encode_utf16().collect(); let c = COPYDATASTRUCT { dwData: 0x565A, cbData: v.len() as u32 * 2, lpData: v.as_ptr() as _ }; (v, c) }

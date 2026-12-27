@@ -63,6 +63,8 @@ pub struct Settings {
     // Kalıcı geçmiş (bkz. library)
     pub keep_history: bool,
     pub history_days: i32, // 0 = süresiz
+    /// Günde bir GitHub'da yeni sürüm aranır (bkz. update).
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
@@ -73,7 +75,7 @@ impl Default for Settings {
             folder: pictures("Vizor"), format: "png".into(), template: "Ekran %Y-%m-%d %H.%M.%S".into(),
             ocr_language: String::new(), ocr_join_lines: false, search_engine: "google".into(), ai_service: "chatgpt".into(), color_format: "hex".into(),
             max_scroll_height: 20000, hotkeys: BTreeMap::new(), hotkeys2: BTreeMap::new(), tools: BTreeMap::new(), custom_colors: Vec::new(),
-            keep_history: false, history_days: 30,
+            keep_history: false, history_days: 30, auto_update: true,
         }
     }
 }

@@ -89,13 +89,16 @@ Bellekte yalnız kısayolları ve saatin yanındaki simgeyi bekleyen küçük bi
 ## Gizlilik
 
 - Metin tanıma, Windows'un kendi motoruyla bilgisayarında çalışır.
-- Görsel arama seçtiğin alanı Google'a veya Bing'e yükler; yalnız sen kullanınca. Yapay zekaya sor, görüntüyü seçtiğin hizmete yükler. Vizor başka hiçbir şey göndermez.
+- Görsel arama seçtiğin alanı Google'a veya Bing'e yükler; yalnız sen kullanınca. Yapay zekaya sor, görüntüyü seçtiğin hizmete yükler.
+- Vizor günde bir kez GitHub'a son sürümü sorar. GitHub bu sırada IP adresini görür; görüntü ya da kullanım bilgisi gönderilmez. Ayarlar > Genel'den kapatılır. Vizor başka hiçbir şey göndermez.
 - Geri dönebilmen için son 12 görüntü bilgisayarındaki bir klasörde tutulur. Vizor kapanınca ve açılınca silinir.
 - Kalıcı geçmiş kapalı gelir. Açarsan görüntüler yalnız bilgisayarında, seçtiğin süre kadar ve sansürlenmeden önceki haliyle saklanır.
 
 ## Kurulum
 
 [Sürümler](https://github.com/mertflx/Vizor/releases/latest) sayfasından `Vizor.exe` dosyasını indir, istediğin klasöre koy ve çalıştır. Saatin yanında yaşar. 64 bit Windows 11'de geliştirildi ve sınandı.
+
+Yeni sürüm çıkınca Vizor haber verir. **Güncelle** dersen indirir, dosyanın özetini GitHub'dakiyle karşılaştırır ve açık Vizor pencereleri kapanınca kendini yeniler. Elle bakmak için: Ayarlar > Hakkında. 1.5.1 ve öncesinde bu özellik yoktur; o sürümlerde Vizor'dan çıkıp dosyayı kendin değiştir.
 
 Dosya imzalı olmadığı için Windows ilk açılışta uyarı gösterebilir.
 

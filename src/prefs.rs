@@ -1,5 +1,5 @@
 //! Ayarlar penceresi (SettingsWindow.xaml + .cs). Ölçüler DIP.
-use crate::{ai, app, geom::*, gfx::*, icons, ocr, output, settings::{self, COMMANDS}, theme::{self, th}, toast, ui::*, win::{self, Core, Ev, Opt, Win, Wnd}};
+use crate::{ai, app, geom::*, gfx::*, icons, ocr, output, settings::{self, COMMANDS}, theme::{self, th}, toast, update, ui::*, win::{self, Core, Ev, Opt, Win, Wnd}};
 use std::{cell::RefCell, rc::Rc};
 use windows::core::PCWSTR;
 use windows::Win32::{Foundation::RECT, System::SystemInformation::GetLocalTime, UI::{HiDpi::AdjustWindowRectExForDpi, WindowsAndMessaging::*}};
@@ -9,9 +9,9 @@ const TOP: f64 = 72.; // sekme çizgisinin altı
 const WARN: Col = rgb(0xD9, 0x77, 0x06);
 // Öğe numaraları (1..=5 sekmeler)
 const AFTER: Id = 10; const ESC: Id = 11; const THEME: Id = 12; const LANG: Id = 13; const ENGINE: Id = 14; const COLOR: Id = 15; const AI: Id = 16; const DAYS: Id = 17; const TOASTPOS: Id = 18; const TOASTTIME: Id = 19;
-const CHECK: Id = 20; const JOIN: Id = 26; const HIST: Id = 27; const SHOW: Id = 28; const MAXSCROLL: Id = 30; const FOLDER: Id = 31; const TEMPLATE: Id = 32;
+const CHECK: Id = 20; const JOIN: Id = 26; const HIST: Id = 27; const SHOW: Id = 28; const AUTOUP: Id = 29; const MAXSCROLL: Id = 30; const FOLDER: Id = 31; const TEMPLATE: Id = 32;
 const OPEN_DIR: Id = 40; const PICK_DIR: Id = 41; const FMT: Id = 42; const RESET: Id = 45; const TOKEN: Id = 50;
-const KEYBOARD: Id = 70; const DEFAULTS: Id = 71; const ADDLANG: Id = 72; const BAR: Id = 90; const KEY: Id = 100; const CLEARKEY: Id = 120; const PLUS: Id = 140; const KEY2: Id = 180; const CLEAR2: Id = 200; /** Satır numarası = komut + 20·sıra */ const SLOT: usize = 20;
+const KEYBOARD: Id = 70; const DEFAULTS: Id = 71; const ADDLANG: Id = 72; const UPDATE: Id = 73; const BAR: Id = 90; const KEY: Id = 100; const CLEARKEY: Id = 120; const PLUS: Id = 140; const KEY2: Id = 180; const CLEAR2: Id = 200; /** Satır numarası = komut + 20·sıra */ const SLOT: usize = 20;
 
 const TABS: [(&str, &str); 5] = [("gear", "Genel"), ("key", "Kısayollar"), ("save", "Kaydetme"), ("ocr", "OCR ve Yapay Zeka"), ("", "Hakkında")];
 const CHECKS: [&str; 6] = ["Yakalayınca panoya kopyala", "Yakalayınca klasöre kaydet", "Kopyalama veya kaydetmeden sonra pencereyi gizle", "Çizim taşınca tuvali genişlet", "Bildirimleri göster", "Windows ile başlat"];
@@ -43,6 +43,8 @@ pub fn open() {
     n.c.place(q, false); win::dark_title(n.c.hwnd, th().dark); n.c.show(true); n.draw_now(); n.c.activate();
     win::bg(ocr::languages, |v| back(|p| p.langs = Some(v)));
 }
+pub fn refresh() { back(|_| {}); }
+pub fn close() { if let Some(w) = get() { w.c.close(); } }
 /// Testler için sekme seçer.
 pub fn select_tab(i: usize) { back(|p| p.switch(i.min(4))); }
 /// Satırın kısayol kaydını başlatır (sınama için).
@@ -76,6 +78,13 @@ fn choose(id: Id, v: String) {
 }
 fn launch(target: &'static str) { win::defer(move || if let Err(e) = output::open_url(target) { toast::show("Hata: açılamadı", &e, vec![]); }); }
 fn hotkey(id: &str, slot: usize) -> String { settings::with(|s| s.hotkey(id, slot).to_string()) }
+
+/// Sağa yaslanacak kısa açıklamanın satırları.
+fn wrap(s: &str, max: f64) -> Vec<Text> {
+    let mut v: Vec<String> = vec![]; let t = |s: &str| text(s, Font::Ui, 13., 400);
+    for w in s.split_whitespace() { match v.last_mut() { Some(l) if t(&format!("{l} {w}")).w <= max => { l.push(' '); l.push_str(w); } _ => v.push(w.into()) } }
+    v.iter().map(|l| t(l)).collect()
+}
 
 impl Prefs {
     fn new() -> Prefs {
@@ -159,6 +168,7 @@ impl Prefs {
         self.combo(p, AFTER, 32., y, "Alan seçiminden sonra"); y += 38.; self.combo(p, ESC, 32., y, "Esc tuşu"); y += 38.; self.combo(p, THEME, 32., y, "Tema"); y += 44.;
         let on = [s.auto_copy, s.auto_save, s.hide_after_export, s.expand_canvas, s.show_toasts, self.auto];
         for i in 0..6 { self.check(p, CHECK + i as Id, 32., y + 4., CHECKS[i], on[i]); y += 26.; }
+        self.check(p, AUTOUP, 32., y + 4., "Yeni sürüm çıkınca haber ver (günde bir GitHub'a bakar)", s.auto_update); y += 26.;
         y += 14.; self.combo(p, TOASTPOS, 32., y, "Bildirim konumu"); y += 38.; self.combo(p, TOASTTIME, 32., y, "Bildirim süresi"); y += 30.;
         y += 14.; let t = text("En büyük kaydırma yüksekliği", Font::Ui, 13., 400); p.text(&t, pt(32., y + (39. - t.h) / 2.), th().text);
         self.field(p, MAXSCROLL, r(222., y, 90., 39.));
@@ -238,6 +248,9 @@ impl Prefs {
         let c = th(); p.rect(r(0., TOP, w, 232.), c.accent);
         p.mark(icons::MARK, pt(32., TOP + 30.), 96., 0., 56., c.on_accent); p.mark(icons::WORD, pt(32., TOP + 158.), 48., -23., 84.5, c.on_accent);
         let t = text(concat!("Sürüm ", env!("CARGO_PKG_VERSION")), Font::Ui, 13., 400); p.text(&t, pt(w - 32. - t.w, TOP + 232. - 24. - t.h.round()), c.on_accent);
+        self.view = r(0., TOP, w, 232.); let (note, label) = update::status(); let mut ny = TOP + 24.;
+        if !label.is_empty() { let t = text(label, Font::Ui, 13., 400); let bw = (t.w + 30.).round(); self.button(p, UPDATE, r(w - 32. - bw, ny, bw, 31.), &t, false); ny += 31. + 10.; }
+        for l in wrap(&note, 250.) { p.text(&l, pt(w - 32. - l.w, ny), c.on_accent); ny += 18.; }
         let mut y = TOP + 232. + 20.;
         p.text(&text16(&"Ekranından istediğin parçayı alır, işaretler, okur ve arar.".encode_utf16().collect::<Vec<_>>(), Font::Ui, 15., 400, Some(w - 60.)), pt(32., y), c.text); y += 20. + 14.;
         for (id, name) in ABOUT { let key = [0, 1].map(|n| hotkey(id, n)).into_iter().filter(|k| !k.is_empty()).collect::<Vec<_>>().join("  ·  "); p.text(&text(name, Font::Ui, 13., 400), pt(32., y), c.subtle); p.text(&text(if key.is_empty() { "Atanmadı" } else { &key }, Font::Ui, 13., 600), pt(222., y), c.text); y += 25.; }
@@ -302,21 +315,22 @@ impl Prefs {
     fn toggle(&mut self, id: Id) {
         if id == CHECK + 5 { app::set_autostart(!self.auto); self.auto = app::autostart(); return; }
         settings::with(|s| match id {
-            JOIN => s.ocr_join_lines = !s.ocr_join_lines, HIST => s.keep_history = !s.keep_history,
+            JOIN => s.ocr_join_lines = !s.ocr_join_lines, HIST => s.keep_history = !s.keep_history, AUTOUP => s.auto_update = !s.auto_update,
             _ if id >= FMT => s.format = ["png", "jpg", "auto"][(id - FMT) as usize].into(),
             _ => { let b = [&mut s.auto_copy, &mut s.auto_save, &mut s.hide_after_export, &mut s.expand_canvas, &mut s.show_toasts]; let b = b.into_iter().nth((id - CHECK) as usize).unwrap(); *b = !*b; }
         });
-        settings::save();
+        settings::save(); if id == AUTOUP { crate::daemon::post(crate::daemon::RELOAD); }
     }
     fn click(&mut self, c: &Core, id: Id) {
         match id {
             1..=5 => self.switch(id as usize - 1),
-            CHECK..=HIST | 42..=44 => { self.set_focus(Some(c), id); self.toggle(id); }
+            CHECK..=HIST | AUTOUP | 42..=44 => { self.set_focus(Some(c), id); self.toggle(id); }
             OPEN_DIR => win::defer(|| { let f = settings::with(|s| s.folder.clone()); if let Err(e) = std::fs::create_dir_all(&f).map_err(|e| e.to_string()).and_then(|_| output::open_url(&f)) { toast::show("Hata: klasör açılamadı", &e, vec![]); } }),
             PICK_DIR => { let h = c.hwnd; win::defer(move || { let start = settings::with(|s| s.folder.clone()); if let Some(d) = output::pick_folder(h, &start) { let d = d.to_string_lossy().into_owned(); settings::with(|s| s.folder = d.clone()); settings::save(); back(|p| { p.f[1].set(&d); p.f[1].c = 0; p.f[1].a = 0; }); } }) }
             RESET => self.set_template(&settings::Settings::default().template),
             50..=65 => { self.set_focus(Some(c), TEMPLATE); self.f[2].insert(TOKENS[(id - TOKEN) as usize].0); self.template_changed(); }
             SHOW => win::defer(crate::library::open),
+            UPDATE => win::defer(update::click),
             KEYBOARD => launch("ms-settings:easeofaccess-keyboard"),
             ADDLANG => launch("ms-settings:regionlanguage"),
             DEFAULTS => { self.stop_rec(); settings::with(|s| { s.hotkeys2.clear(); for (id, _, def) in COMMANDS { s.hotkeys.insert(id.into(), def.into()); } }); self.keys_changed(); }
@@ -337,7 +351,7 @@ impl Prefs {
             if vk == 0x0D && id == MAXSCROLL { self.commit(); } else { match self.f[(id - MAXSCROLL) as usize].key(vk, None) { Ed::No => return false, Ed::Changed if id == TEMPLATE => self.template_changed(), _ => {} } }
         } else if (AFTER..=TOASTTIME).contains(&id) &&(vk == 0x26 || vk == 0x28) {
             let (v, i) = choices(id, &self.langs); let i = i.unwrap_or(0); let j = if vk == 0x26 { i.saturating_sub(1) } else { (i + 1).min(v.len() - 1) }; if i != j { choose(id, v[j].0.clone()); }
-        } else if vk == 0x20 && matches!(id, CHECK..=HIST | 42..=44) { self.toggle(id); } else { return false; }
+        } else if vk == 0x20 && matches!(id, CHECK..=HIST | AUTOUP | 42..=44) { self.toggle(id); } else { return false; }
         c.redraw(); true
     }
 }
